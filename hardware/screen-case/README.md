@@ -7,6 +7,10 @@ Outside size: **170 × 129 × 22 mm**.
 
 ![The case from behind, with the two stand fins hooked into the keyholes](preview.png)
 
+In use beside the turntable (an Audio-Technica AT-LP120XUSB), standing on its fins and showing Now Playing:
+
+![The printed case on the cabinet beside the turntable, showing Billy Joel's My Life from Greatest Hits, side B, track 4](in-use.jpg)
+
 | File | Print | Notes |
 |---|---|---|
 | `bezel.stl` | 1, face down | The front frame. Holds the screen at its four corner tabs. |
