@@ -16,6 +16,7 @@ In use beside the turntable (an Audio-Technica AT-LP120XUSB), standing on its fi
 | `bezel.stl` | 1, face down | The front frame. Holds the screen at its four corner tabs. |
 | `back.stl` | 1, back down | The back cover, with vents and two keyhole slots. |
 | `fin.stl` | 2, flat | The stand. Each fin hooks into a keyhole. Leave them off to hang it on a wall. |
+| `board-mount.stl` | 1, on its end | Instead of the fins: holds the case on top of an 18 mm board (see below). |
 | `screen-case.scad` | | The OpenSCAD source. Every measurement is a named number at the top. |
 
 It's drawn with the picture upright and the orange ribbon edge at the bottom, as the screen is used on
@@ -46,6 +47,30 @@ the Pi. The sockets are on the right and the menu buttons on the left.
 
 The menu buttons (exit, down/right, up/left, menu, power) are reached through the slot in the left
 side, with a fingernail or a pen. You'll rarely need them.
+
+## Board mount (instead of the fins)
+
+`board-mount.stl` holds the case on top of a board, such as a cabinet's back board, with no screws.
+It's one printed piece: a clip that pushes down over the board's top edge (small ridges inside grip the
+wood without marking it), and a plate with two hooks that fit the case's keyholes. Lift the case onto
+the hooks and let it drop into the slots, as with the fins. It leans the screen back 10°, with its
+bottom edge 20 mm above the board.
+
+![The mount on a board's top edge, with the case hanging on it](board-mount-preview.png)
+
+- It's made for an **18 mm** board. Set `board` in `board-mount.scad` for another thickness.
+- **A curved top edge** is fine: the clip grips the board's flat faces. Where the edge isn't level,
+  measure its slope there (a phone's level app laid on the edge) and set `slope`, in degrees, rising to
+  the right. The plate is turned to match, so the screen still hangs level (up to about ±12°).
+- `lift` (the screen's height above the board) and `lean` (its tilt) can be changed too.
+- **Print** it standing on one end of the clip, as the STL is laid out, with a brim. No supports.
+  PETG is best, as the clip flexes onto the board; PLA works.
+- **Too tight or too loose** on the board: lower or raise `grip` (how far the ridges stand out,
+  0.45 mm a side).
+
+```
+openscad -D 'part="mount"' -o board-mount.stl board-mount.scad
+```
 
 ## If something doesn't fit
 
