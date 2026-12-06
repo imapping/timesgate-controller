@@ -18,6 +18,7 @@ In use beside the turntable (an Audio-Technica AT-LP120XUSB), standing on its fi
 | `fin.stl` | 2, flat | The stand. Each fin hooks into a keyhole. Leave them off to hang it on a wall. |
 | `board-mount.stl` | 1, on its end | Instead of the fins: holds the case on top of an 18 mm board (see below). |
 | `screen-case.scad` | | The OpenSCAD source. Every measurement is a named number at the top. |
+| `bezel.3mf`, `back.3mf`, `fin.3mf` | | Bambu Studio projects for the case parts as printed on a Bambu Lab P2S (0.4 mm nozzle, 0.20 mm Standard, PLA Basic). |
 
 It's drawn with the picture upright and the orange ribbon edge at the bottom, as the screen is used on
 the Pi. The sockets are on the right and the menu buttons on the left.
@@ -63,8 +64,8 @@ bottom edge 20 mm above the board.
   measure its slope there (a phone's level app laid on the edge) and set `slope`, in degrees, rising to
   the right. The plate is turned to match, so the screen still hangs level (up to about ±12°).
 - `lift` (the screen's height above the board) and `lean` (its tilt) can be changed too.
-- **Print** it standing on one end of the clip, as the STL is laid out, with a brim. No supports.
-  PETG is best, as the clip flexes onto the board; PLA works.
+- **Print** it standing on one end of the clip, as the STL is laid out, with a brim. Only the two hooks
+  need a little support, as their heads overhang. PETG is best, as the clip flexes onto the board; PLA works.
 - **Too tight or too loose** on the board: lower or raise `grip` (how far the ridges stand out,
   0.45 mm a side).
 
