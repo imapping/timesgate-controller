@@ -1,5 +1,14 @@
 # TimesGate controller
 
+## Notes 17 Dec 2026:
+I don't have a TimesGate II at the moment, but I think this repo only works with the OG.  Check out the great work that
+Bugathur is doing with a fork of this, which does support the II. https://github.com/Bugathur/timesgate-ui
+
+If you want to get even more hacky with the TimesGate check out Pentadeck https://github.com/lesyhau/pentadeck
+It does require taking it apart, which is not that easy, but having your own custom firmware is even cooler.  
+I used it to rescue a corrupted TimesGate that wouldn't boot, and am now playing with streaming video to the screens.
+
+## Summary:
 A web controller for the [Divoom Times Gate](https://divoom.com/) (five 128×128 screens), running
 as a small Node server on your own network. Use it from a PC or phone browser, and it keeps
 working with the page closed.
