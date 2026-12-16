@@ -1,0 +1,10 @@
+{
+  "id": "videos",
+  "name": "Videos",
+  "version": "1.0.0",
+  "description": "Plays wide video clips across all five screens (needs custom Pentadeck-based firmware: not a stock Times Gate).",
+  "author": "TimesGate",
+  "panel": "panel.html",
+  "scripts": ["panel.js"],
+  "order": 40
+}

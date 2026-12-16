@@ -1,0 +1,16 @@
+<div id="vidClips" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px"></div>
+<div class="row" style="margin-top:8px">
+  <button id="vidPrev" title="Previous clip">&#9664; Previous</button>
+  <button id="vidPlay">Play</button>
+  <button id="vidNext" title="Next clip">Next &#9654;</button>
+  <span id="vidInfo" class="hint" style="margin:0"></span>
+</div>
+<div id="vidSetup" style="display:none">
+  <p class="hint" style="margin:8px 0 6px">This Times Gate needs its <b>Pentadeck device token</b> before videos can play
+    (from the computer running the controller, or one it trusts):</p>
+  <div class="row">
+    <input type="password" id="vidToken" placeholder="Device token" style="width:300px" autocomplete="off" spellcheck="false">
+    <button id="vidSaveToken">Save token</button>
+  </div>
+</div>
+<p class="hint">Clips play round and round until stopped. On the Times Gate, left and right change clip; any other button stops.</p>
