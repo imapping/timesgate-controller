@@ -1,0 +1,11 @@
+{
+  "id": "news",
+  "name": "News",
+  "version": "1.0.0",
+  "description": "The five latest headlines, one per screen, with topic, age and publisher, from FreeNewsApi (freenewsapi.io). Works on any Times Gate.",
+  "author": "TimesGate",
+  "order": 46,
+  "panel": "panel.html",
+  "scripts": ["render.js", "panel.js"],
+  "liveLabel": "Keep it updated (checks every 15 min)"
+}

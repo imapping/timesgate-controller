@@ -1,0 +1,35 @@
+<div id="nwSetup">
+  <p class="hint" style="margin:0 0 6px">The latest headlines from <a href="https://www.freenewsapi.io" target="_blank" rel="noopener">FreeNewsApi</a>
+    (free, 5,000 requests a day). Sign up there for an API key, then paste it here from your computer (the one running the controller, or one it trusts; not a phone):</p>
+  <div class="row">
+    <input type="password" id="nwKey" placeholder="API key" style="width:300px" autocomplete="off" spellcheck="false" aria-label="FreeNewsApi key">
+    <button id="nwSaveKey">Save key</button>
+  </div>
+</div>
+<div class="row">
+  <label>Stories from</label>
+  <select id="nwSource"><option value="nz">New Zealand publishers</option><option value="all">All publishers (worldwide, English)</option></select>
+</div>
+<div class="row" id="nwPubs"></div>
+<div class="row">
+  <label>Topic</label>
+  <select id="nwTopic">
+    <option value="">All</option><option value="world">World</option><option value="politics">Politics</option><option value="business">Business</option>
+    <option value="economy">Economy</option><option value="technology">Technology</option><option value="science">Science</option>
+    <option value="space">Space</option><option value="health">Health</option><option value="environment">Environment</option>
+    <option value="sports">Sports</option><option value="rugby">Rugby</option><option value="cricket">Cricket</option>
+    <option value="entertainment">Entertainment</option><option value="music">Music</option><option value="travel">Travel</option>
+  </select>
+  <input type="text" id="nwQ" placeholder="Search words (optional)" style="width:180px">
+</div>
+<div class="row" id="nwKeyRow" style="display:none">
+  <span id="nwInfo" class="hint" style="margin:0"></span>
+  <button id="nwCheck" title="Check for new headlines now instead of waiting for the next 15-minute check">Check now</button>
+  <button id="nwForget" title="Remove the API key from this controller">Remove key</button>
+</div>
+<div id="nwError" class="hint" style="color:var(--err);display:none"></div>
+<ol id="nwList" class="hint" style="margin:6px 0;padding-left:20px"></ol>
+<div data-tg-controls></div>
+<p class="hint">Screens: the five latest headlines, one per screen, each with its topic, how long ago it was published, and the publisher.
+  Plain pictures, so it works on any Times Gate. The key stays on the controller.
+  With New Zealand publishers, each is asked in turn and the newest are mixed, at most two from one publisher.</p>
