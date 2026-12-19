@@ -21,8 +21,8 @@ Actions: `videos.toggle` (play / stop), `videos.next`, `videos.prev`, `videos.st
    the same name for the card's picture. The custom firmware's repository has `video/render.py`, which
    makes them (train, mountains, space, clouds and underwater), and `train.py`, which plays them from a PC. They are 11–17 MB each.
 2. **Token:** the firmware needs its device token for video. Paste it into the card from the computer
-   running the controller (or one it trusts). It's kept in `data/videos.json`, one per device address,
-   and never sent to the page.
+   running the controller (or one it trusts). It's kept in `data/stream.json`, one per device address,
+   shared with the other live plugins, and never sent to the page.
 
 Clips must be baseline JPEG frames of 640×128, each under 32 KB (keep them near 15 KB: bigger frames
 decode too slowly and some come late).

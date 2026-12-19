@@ -10,25 +10,17 @@ const zlib = require('zlib');
 const { createCanvas, loadImage, GlobalFonts } = require('@napi-rs/canvas');
 const mic = require('./mic');
 const listening = require('./listening');
+const stream = require('./stream');
 globalThis.makeCanvas = (w, h) => createCanvas(w, h);
 
-// Screens use `system-ui, "Segoe UI", sans-serif`. Linux (a Raspberry Pi) has no Segoe UI, so use Noto
-// Sans (installed by scripts/install-pi.sh), or else DejaVu Sans, under those names.
-if (process.platform !== 'win32' && !GlobalFonts.has('Segoe UI')) {
-  for (const dir of ['/usr/share/fonts/truetype/noto', '/usr/share/fonts/truetype/dejavu']) {
-    let files = [];
-    try { files = fs.readdirSync(dir).filter(f => /^(NotoSans|DejaVuSans)(-(Regular|Medium|SemiBold|Bold|ExtraBold|Black))?\.ttf$/.test(f)); } catch {}
-    for (const f of files) for (const name of ['Segoe UI', 'system-ui']) GlobalFonts.registerFromPath(path.join(dir, f), name);
-    if (files.length) break;
-  }
-}
+require('./fonts');   // the screens' font names, on a Pi too
 
 const PLUGIN_DIR = path.join(__dirname, 'plugins');
 const DATA_DIR = path.join(__dirname, 'data');
 const CONF_FILE = path.join(DATA_DIR, 'plugins.json');
 const ID_RE = /^[a-z0-9][a-z0-9-]{1,31}$/;
 // /api/<id>/ routes that belong to the server itself.
-const RESERVED = new Set(['device', 'engine', 'picid', 'cloud', 'upload', 'uploads', 'plugins', 'actions', 'mic', 'buttons', 'core', 'listening', 'system', 'units']);
+const RESERVED = new Set(['device', 'engine', 'picid', 'cloud', 'upload', 'uploads', 'plugins', 'actions', 'mic', 'buttons', 'core', 'listening', 'system', 'units', 'stream']);
 const MAX_ZIP = 20 * 1024 * 1024, MAX_UNZIPPED = 50 * 1024 * 1024;
 
 fs.mkdirSync(PLUGIN_DIR, { recursive: true });
@@ -87,6 +79,17 @@ function makeToolkit(rec) {
       send: (payload, unit) => engine.sendTo(payload, unit),        // any Divoom API command; resolves to the first reply
       edgeRainbow: (ms, unit) => engine.edgeAlert(ms, unit),        // rainbow edge light, then back to how it was
       stopLightShow: unit => engine.stopLightShow(unit),            // before driving the lights yourself
+    },
+    // Live video across all five screens, on Times Gates running custom firmware based on Pentadeck
+    // (not a stock one). One stream per unit: starting one replaces what was streaming there. See PLUGINS.md.
+    stream: {
+      // opts: { name, fps (max 20), frame(i) -> canvas (640x128) | JPEG Buffer | Promise, onNav(steps), onEnd(reason) }
+      start: (unit, opts) => stream.start(unit, id, opts),
+      stop: unit => stream.stop(unit, id),                         // this plugin's stream (unit left out: everywhere)
+      playing: unit => { const s = stream.status(unit); return s && s.owner === id ? s : null; },   // { name, fps, stats } or null
+      status: unit => stream.status(unit),                         // whatever is streaming there: { owner, name, … } or null
+      ready: unit => stream.hasToken(unit),                        // has its device token
+      wall: () => stream.wall(),                                   // { width, gap }: draw this wide to look through the screens like windows
     },
     // The microphone (runs only while something listens or records)
     mic: {
@@ -147,6 +150,7 @@ function unload(rec) {
   engine.stopFeedEverywhere(rec.id);
   live(rec.id, false);
   try { rec.impl.stop?.(); } catch (e) { log(`Plugin ${rec.id} stop():`, e.message); }
+  stream.stop(undefined, rec.id);
   rec.timers.forEach(t => clearTimeout(t)); rec.timers.clear();
   [...rec.cleanups].forEach(fn => fn());
   for (const k of Object.keys(require.cache)) if (k.startsWith(rec.dir + path.sep)) delete require.cache[k];

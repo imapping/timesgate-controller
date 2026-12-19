@@ -38,7 +38,7 @@
       b.style.outline = on ? '2px solid var(--accent, #4fa3ff)' : '';
     }
     p.el('#vidPlay').textContent = st.playing ? 'Stop' : 'Play';
-    p.el('#vidSetup').style.display = st.hasToken ? 'none' : '';
+    TG.streamSetup(p.el('#vidSetup'), st.hasToken);
     const s = st.stats;
     p.el('#vidInfo').textContent = (st.error ? st.error
       : st.playing ? `Playing ${title(st.playing)}` + (s ? ` · ${s.fps} frames/s${s.late ? ` · ${s.late} late` : ''}` : '')
@@ -49,8 +49,4 @@
   p.el('#vidPlay').onclick = () => run(st.playing ? 'stop' : 'play', { name: st.clips[0] });
   p.el('#vidNext').onclick = () => run('step', { dir: 1 });
   p.el('#vidPrev').onclick = () => run('step', { dir: -1 });
-  p.el('#vidSaveToken').onclick = async () => {
-    await run('token', { token: p.el('#vidToken').value });
-    p.el('#vidToken').value = '';
-  };
 })();

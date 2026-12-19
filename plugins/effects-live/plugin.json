@@ -1,0 +1,10 @@
+{
+  "id": "effects-live",
+  "name": "Effects Live",
+  "version": "1.0.0",
+  "description": "Animated effects across all five screens, drawn live at 20 frames a second in full detail (needs custom Pentadeck-based firmware: not a stock Times Gate).",
+  "author": "TimesGate",
+  "panel": "panel.html",
+  "scripts": ["render.js", "panel.js"],
+  "order": 43
+}

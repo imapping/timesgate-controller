@@ -1,0 +1,10 @@
+{
+  "id": "hello-live",
+  "name": "Hello Live",
+  "version": "1.0.0",
+  "description": "Example live plugin: a message drifting across all five screens at 20 frames a second (needs custom Pentadeck-based firmware: not a stock Times Gate).",
+  "author": "TimesGate",
+  "panel": "panel.html",
+  "scripts": ["render.js", "panel.js"],
+  "order": 41
+}

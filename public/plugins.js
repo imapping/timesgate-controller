@@ -126,7 +126,38 @@ const TG = (() => {
     show();
     return b;
   }
-  return { plugin, editNote, noteText, favButton, get state() { return engineState; } };
+  // Live video (tg.stream) needs the Times Gate's device token, set once per unit. Call it from onState
+  // with the panel's box and whether the unit has its token (tg.stream.ready); it hides the box once set.
+  function streamSetup(box, ready) {
+    box.hidden = !!ready;
+    if (ready || box.firstChild) return;
+    box.innerHTML = `<p class="hint" style="margin:8px 0 6px">This needs a Times Gate running custom firmware based on Pentadeck,
+      and its <b>device token</b> (from the computer running the controller, or one it trusts):</p>
+      <div class="row"><input type="password" placeholder="Device token" style="width:300px" autocomplete="off" spellcheck="false">
+      <button>Save token</button></div>`;
+    const input = box.querySelector('input');
+    box.querySelector('button').onclick = async () => {
+      try {
+        const r = await fetch('/api/stream/token', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ unit: unitId, token: input.value }) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.error || `Server error ${r.status}`);
+        input.value = '';
+        box.hidden = true;
+      } catch (e) { log('Device token: ' + e.message, 'e'); }
+    };
+  }
+  // A live preview drawn as the wall the screens look through (tg.stream.wall()): size the canvas to it
+  // (wall: { width, gap }), then after each frame shade the strips of wall the Times Gate leaves out.
+  function wallPreview(canvas, wall) {
+    if (wall && canvas.width !== wall.width) canvas.width = wall.width;
+  }
+  function wallGaps(ctx, wall) {
+    if (!wall || !wall.gap) return;
+    ctx.fillStyle = 'rgba(40,40,46,.85)';
+    for (let i = 1; i < 5; i++) ctx.fillRect(i * 128 + (i - 1) * wall.gap, 0, wall.gap, 128);
+  }
+  return { plugin, editNote, noteText, favButton, streamSetup, wallPreview, wallGaps, get state() { return engineState; } };
 })();
 
 // ---------- loading panels ----------

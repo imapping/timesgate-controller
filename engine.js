@@ -70,6 +70,8 @@ class Unit {
   }
   // fromPage: a command the page (or a button) sent — other content replacing what's kept updated.
   async send(payload, fromPage = false) {
+    // A picture or tool for the screens ends live video (stream.js), which would cover it.
+    if (SCREEN_CMD.test(payload.Command)) require('./stream').stop(this.id, null, 'replaced by a picture');
     // The noise meter misbehaves if other content takes over the screens while it's on.
     if (this.noise && SCREEN_CMD.test(payload.Command)) {
       this.noise = false; save();

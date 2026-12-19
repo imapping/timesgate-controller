@@ -176,6 +176,40 @@ when the page sends a `Channel/SetRGBInfo` command or starts the light show
 (`{ Command: 'Engine/LightShow' }`). Stop driving the lights then, because the user has taken them
 back. Call `tg.device.stopLightShow()` before you start.
 
+### Live video — tg.stream (custom firmware only)
+
+A Times Gate running custom firmware based on Pentadeck can show live video across all five screens:
+640×128 frames, up to 20 a second, drawn by your plugin as it goes. **A stock Times Gate can't do this.**
+Copy `plugins/hello-live` to start; `banner-live` and `effects-live` are fuller examples.
+
+```js
+const canvas = tg.makeCanvas(tg.stream.wall().width, 128), ctx = canvas.getContext('2d');
+tg.stream.start(unit, {
+  name: 'Hello',
+  frame: i => { draw(ctx, i / 20); return canvas; },   // frame i is shown at i / 20 seconds; gaps are cut out
+  onNav: steps => { /* the Times Gate's right (+1) or left (-1) button */ },
+  onEnd: reason => { /* 'stopped', 'replaced', 'button', 'replaced by a picture', or an error */ },
+});
+```
+
+- One stream per Times Gate. Starting one replaces what was streaming there (another plugin's too) and
+  stops the unit's kept-updated plugin; a picture sent to the unit stops the stream.
+- On the Times Gate, left and right go to `onNav`; any other button ends the stream.
+- `frame(i)` returns a 640×128 canvas, a JPEG Buffer, or a promise of one. It's asked for frames up to a
+  second ahead of what shows, so draw from `i`, not the clock, and read settings inside it for changes to show.
+  Canvases are sent as JPEG at a quality that keeps frames under 14 KB, which the device can decode in time.
+- **The screens are windows in a wall.** For things that move across, draw on a canvas
+  `tg.stream.wall().width` wide (640 plus four gaps of `gap` pixels, 40 unless `data/stream.json` says
+  otherwise, as the videos are made): the controller cuts the gaps out, so a scrolling message passes
+  behind the wall between two screens instead of jumping across it. Screen `s` starts at
+  `s * (128 + gap)`. On the page, `TG.wallPreview(canvas, state.wall)` sizes a preview and
+  `TG.wallGaps(ctx, state.wall)` shades the gaps after each frame.
+- Drawing that takes more than a few milliseconds a frame belongs in a thread of its own: give
+  `render: { file, state(i), width }` in place of `frame`. `file` is a module (your render.js) whose
+  `frame(ctx, state)` draws `state(i)`, a plain object, in that thread. Effects Live does this.
+- The device needs its token, kept by the controller in `data/stream.json`. On the page,
+  `TG.streamSetup(box, ready)` shows the box to enter it in, given `tg.stream.ready(unit)` from your state.
+
 ### The toolkit: `tg`
 
 | | |
@@ -201,6 +235,9 @@ back. Call `tg.device.stopLightShow()` before you start.
 | `tg.listening.query(sql, params?)` | Read-only SQL over the `plays` table (`id, at, source, title, artist, album, year, duration_ms, isrc, spotify_url, label, position, tags, note`), e.g. `SELECT artist, COUNT(*) n FROM plays GROUP BY artist ORDER BY n DESC LIMIT 10`. For report plugins. |
 | `tg.listening.annotate(playId, { tags, note })` | The user's marks and comment on one play (`tags`: a list such as `['Skips', 'Crackles']`, saved comma-separated). On the page, `TG.editNote(play)` opens the note dialog for `{ id, title, artist, tags, note }` and resolves to the saved play (or null); `TG.noteText(play)` gives the marks and comment as one line. |
 | `tg.listening.favourite(title, artist, on)` | Makes a song a favourite (or not). Favourites are in a `favourites` table (`title, artist, at`; names compare whatever the capitals), which `query` can read. On the page, `TG.favButton(song, after?)` returns a star button for `{ title, artist, fav }`. |
+| `tg.stream.start(unit, opts)`, `tg.stream.stop(unit?)` | Live video on a Times Gate with custom firmware (see **Live video**). `stop` ends this plugin's stream on that unit, or on all of them. |
+| `tg.stream.wall()` | `{ width, gap }`: the wall the screens are windows in (see **Live video**) |
+| `tg.stream.playing(unit)`, `tg.stream.status(unit)`, `tg.stream.ready(unit)` | This plugin's stream there (`{ name, fps, stats }` or null); whatever streams there (`{ owner, name, … }` or null); whether the unit has its device token |
 | `tg.listening.available`, `tg.listening.stats()` | Whether the log works (it needs better-sqlite3), and `{ plays, first, last }` |
 
 Node's built-in modules (`fetch`, `crypto`, `fs`…) are all available. npm packages aren't

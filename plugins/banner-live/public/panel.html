@@ -1,0 +1,22 @@
+<canvas id="blPreview" width="640" height="128" style="width:100%;border-radius:4px;background:#000;image-rendering:pixelated"></canvas>
+<div class="row" style="margin-top:8px"><input type="text" id="blText" class="grow" maxlength="300" placeholder="Your message"></div>
+<div class="row">
+  <select id="blMode">
+    <option value="scroll">Scroll across all 5 screens</option>
+    <option value="wave">Scroll with a wave</option>
+    <option value="split">One word or letter per screen</option>
+  </select>
+  <input type="color" id="blColor" title="Text colour">
+  <label><input type="checkbox" id="blRainbow"> Rainbow</label>
+  <label>Background</label><input type="color" id="blBg">
+</div>
+<div class="row">
+  <label>Pixels</label>
+  <select id="blPx"><option value="1">Smooth</option><option value="2">Fine</option><option value="4">Chunky</option><option value="8">Retro</option></select>
+  <label>Speed</label>
+  <select id="blPace"><option value="slow">Slow</option><option value="medium">Medium</option><option value="fast">Fast</option></select>
+  <button id="blPlay" class="primary">Play</button>
+</div>
+<div id="blSetup" hidden></div>
+<p class="hint">Drawn on the controller 20 times a second and streamed to the Times Gate, so any length of message
+  scrolls smoothly. Changes show on the Times Gate straight away. Any button on the Times Gate stops it.</p>

@@ -1,0 +1,10 @@
+{
+  "id": "banner-live",
+  "name": "Text Banner Live",
+  "version": "1.0.0",
+  "description": "Text that scrolls smoothly across all five screens at 20 frames a second, any length (needs custom Pentadeck-based firmware: not a stock Times Gate).",
+  "author": "TimesGate",
+  "panel": "panel.html",
+  "scripts": ["render.js", "panel.js"],
+  "order": 42
+}

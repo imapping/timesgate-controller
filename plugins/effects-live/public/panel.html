@@ -1,0 +1,14 @@
+<canvas id="elPreview" width="640" height="128" style="width:100%;border-radius:4px;background:#000;image-rendering:pixelated"></canvas>
+<div id="elList" class="row" style="margin-top:8px;flex-wrap:wrap"></div>
+<div class="row">
+  <label>Speed</label>
+  <select id="elSpeed"><option value="0.5">Slow</option><option value="1">Normal</option><option value="1.5">Fast</option><option value="2">Very fast</option></select>
+  <label>Pixels</label>
+  <select id="elPx"><option value="1">Smooth</option><option value="4">Chunky</option><option value="8">Retro</option></select>
+  <label>Change effect</label>
+  <select id="elCycle"><option value="0">Never</option><option value="1">Every minute</option><option value="5">Every 5 minutes</option><option value="15">Every 15 minutes</option></select>
+  <button id="elPlay" class="primary">Play</button>
+</div>
+<div id="elSetup" hidden></div>
+<p class="hint">Drawn on the controller 20 times a second and streamed to the Times Gate, so effects move smoothly
+  and never repeat a short loop. On the Times Gate, left and right change effect; any other button stops.</p>

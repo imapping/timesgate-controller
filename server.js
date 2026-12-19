@@ -13,6 +13,7 @@ const crypto = require('crypto');
 require('net').setDefaultAutoSelectFamilyAttemptTimeout?.(2000);
 const engine = require('./engine');
 const plugins = require('./plugin-host');
+const stream = require('./stream');
 const mic = require('./mic');
 const listening = require('./listening');
 const buttons = require('./buttons');
@@ -212,6 +213,15 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { units: engine.units() });
     }
 
+    // Live video (stream.js): the device token a Times Gate with custom firmware asks for.
+    // { unit, token } (empty to remove); only from this computer or a trusted one.
+    if (req.method === 'POST' && url.pathname === '/api/stream/token') {
+      if (!isLoopback(req)) return sendJson(res, 403, { error: 'Set the token from the computer running the controller, or one it trusts.' });
+      const b = JSON.parse((await readBody(req)).toString() || '{}');
+      stream.setToken(b.unit, b.token);
+      return sendJson(res, 200, { ok: true });
+    }
+
     // Draw/SendHttpGif ids, shared by the page and the engine so they always increase (one counter per unit).
     if (req.method === 'POST' && url.pathname.startsWith('/api/picid')) {
       const { unit } = JSON.parse((await readBody(req)).toString() || '{}');
@@ -283,6 +293,7 @@ const server = http.createServer(async (req, res) => {
 
 plugins.init(engine, { readBody, sendJson, isLoopback, port: PORT });
 engine.init(plugins);
+stream.init(engine);
 buttons.init((id, args) => plugins.runAction(id, args), engine);
 
 server.listen(PORT, () => {
