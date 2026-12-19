@@ -13,7 +13,7 @@ Web controller for a Divoom Times Gate (five 128×128 screens), running as a Nod
   - State is in `engine.json`.
 - `plugin-host.js`: loads `plugins/*`, the `tg` toolkit, install/remove, and actions.
 - `stream.js`: live 640x128 video to a Times Gate running custom firmware based on Pentadeck (not a stock one),
-  for plugins as `tg.stream` (Videos, Hello Live, Text Banner Live, Effects Live). One stream per unit; a picture
+  for plugins as `tg.stream` (Videos, Hello Live, Text Banner Live, Effects Live, Stocks Live). One stream per unit; a picture
   sent to the unit ends it. `stream-worker.js` draws frames in a thread of its own; device tokens are in `data/stream.json`.
 - `fonts.js`: the screens' font names (Noto Sans on a Pi), for plugin-host.js and the drawing thread.
 - `mic.js`: the shared microphone or direct input. It captures 44.1 kHz stereo and derives mono 22.05 kHz for
@@ -40,7 +40,7 @@ Web controller for a Divoom Times Gate (five 128×128 screens), running as a Nod
 - `public/`: the page. `index.html` holds the core controls; `plugins.js` holds the `TG` page API
   and the plugin loader.
 - `plugins/<id>/`: features as plugins (claude, spotify, vinyl, nowplaying, weather, visualizer, github, reports, mowing, mlb, servers, printer, videos,
-  hello-live, banner-live, effects-live, news, stocks).
+  hello-live, banner-live, effects-live, news, stocks, stocks-live).
 - `data/`: plugin settings and secrets. Never serve these. `data/trusted.json` lists other computers
   treated as local (allowed to change setup and tokens), for a Pi with no screen.
 - `scripts/install-pi.sh`: installs it on a Raspberry Pi as a systemd service (run over SSH from the PC).

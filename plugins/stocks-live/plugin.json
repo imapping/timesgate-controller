@@ -1,0 +1,10 @@
+{
+  "id": "stocks-live",
+  "name": "Stocks Live",
+  "version": "1.0.0",
+  "description": "A stock exchange price tape crawling smoothly across the screens at 20 frames a second, with a market clock on the first (needs custom Pentadeck-based firmware: not a stock Times Gate).",
+  "author": "TimesGate",
+  "panel": "panel.html",
+  "scripts": ["render.js", "panel.js"],
+  "order": 48
+}

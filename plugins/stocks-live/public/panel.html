@@ -1,0 +1,20 @@
+<canvas id="slPreview" width="640" height="128" style="width:100%;border-radius:4px;background:#000;image-rendering:pixelated"></canvas>
+<div class="row" style="margin-top:8px">
+  <label>Symbols</label>
+  <input type="text" id="slSymbols" class="grow" spellcheck="false" aria-label="Yahoo Finance symbols, up to twelve">
+  <button id="slSave">Save</button>
+</div>
+<p class="hint" style="margin:0 0 6px">Up to twelve, as Yahoo Finance writes them: <code>AIR.NZ</code> (NZX), <code>BHP.AX</code> (ASX), <code>AAPL</code>,
+  indices like <code>^NZ50</code> and <code>^GSPC</code>, <code>NZDUSD=X</code>, <code>BTC-USD</code>, <code>GC=F</code> (gold).</p>
+<div class="row">
+  <label>Speed</label>
+  <select id="slPace"><option value="slow">Slow</option><option value="medium">Medium</option><option value="fast">Fast</option></select>
+  <label><input type="checkbox" id="slClock"> Market clock on screen 1</label>
+  <button id="slCheck" title="Check the prices now">Check now</button>
+  <button id="slPlay" class="primary">Play</button>
+</div>
+<div id="slError" class="hint" style="color:var(--err);display:none"></div>
+<div id="slSetup" hidden></div>
+<p class="hint">Drawn on the controller 20 times a second and streamed to the Times Gate. Prices come from Yahoo Finance
+  (unofficial, so it may stop at any time; NZX and ASX prices are about 20 minutes late), checked every 2 minutes
+  while a market is open. Any button on the Times Gate stops it.</p>
