@@ -1,0 +1,11 @@
+{
+  "id": "stocks",
+  "name": "Stocks",
+  "version": "1.0.0",
+  "description": "Five prices, one per screen: shares, indices, currencies or crypto, each with the day's change and chart, from Yahoo Finance. Works on any Times Gate.",
+  "author": "TimesGate",
+  "order": 47,
+  "panel": "panel.html",
+  "scripts": ["render.js", "panel.js"],
+  "liveLabel": "Keep it updated (every 2 min while a market is open)"
+}

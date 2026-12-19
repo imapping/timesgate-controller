@@ -1,0 +1,16 @@
+<div class="row">
+  <label>Symbols</label>
+  <input type="text" id="skSymbols" style="width:320px" spellcheck="false" placeholder="^NZ50, AIR.NZ, FPH.NZ, SPK.NZ, ^GSPC" aria-label="Yahoo Finance symbols, up to five">
+  <button id="skSave">Save</button>
+  <button id="skCheck" title="Check the prices now">Check now</button>
+</div>
+<p class="hint" style="margin:0 0 6px">Up to five, as Yahoo Finance writes them: NZX shares end in <code>.NZ</code> (<code>AIR.NZ</code>), ASX in <code>.AX</code>;
+  US shares as they are (<code>AAPL</code>); indices start with <code>^</code> (<code>^NZ50</code>, <code>^GSPC</code>, <code>^AXJO</code>);
+  currencies like <code>NZDUSD=X</code>; crypto in US dollars like <code>BTC-USD</code>; gold <code>GC=F</code>.</p>
+<div id="skError" class="hint" style="color:var(--err);display:none"></div>
+<ol id="skList" class="hint" style="margin:6px 0;padding-left:20px"></ol>
+<div data-tg-controls></div>
+<p class="hint">Screens: one price per screen, with the day's change and chart (the dashed line is yesterday's close),
+  and a green dot while its market is open. Plain pictures, so it works on any Times Gate.
+  Prices come from Yahoo Finance, which doesn't offer them officially and may stop at any time; NZX and ASX prices are about
+  20 minutes late. If Yahoo stops answering, the last prices stay up, marked OLD after 45 minutes.</p>
