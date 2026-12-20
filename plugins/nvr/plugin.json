@@ -1,0 +1,10 @@
+{
+  "id": "nvr",
+  "name": "Cameras",
+  "version": "1.0.0",
+  "description": "A very basic NVR: up to five cameras (ESP32-CAMs or any MJPEG camera) watched for movement, with events, snapshots, recorded clips, and the cameras live on the Times Gate (custom firmware).",
+  "author": "TimesGate",
+  "panel": "panel.html",
+  "scripts": ["panel.js"],
+  "order": 49
+}

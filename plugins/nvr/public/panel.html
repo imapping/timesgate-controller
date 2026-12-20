@@ -1,0 +1,73 @@
+<style>
+  .nvr-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+  .nvr-tile { position: relative; aspect-ratio: 4 / 3; background: #000; border-radius: 4px; overflow: hidden; cursor: pointer; border: 2px solid transparent; }
+  .nvr-tile.moving { border-color: #e61e14; }
+  .nvr-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .nvr-tile span { position: absolute; left: 3px; top: 3px; font: 600 11px system-ui, sans-serif; color: #fff; background: rgba(0,0,0,.6); padding: 0 4px; border-radius: 3px; }
+  .nvr-tile b { position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: #e61e14; display: none; }
+  .nvr-tile.rec b { display: block; }
+  .nvr-tile em { position: absolute; inset: 0; display: grid; place-items: center; color: #999; font: 12px system-ui, sans-serif; font-style: normal; text-align: center; padding: 4px; }
+  .nvr-viewer { position: relative; margin-top: 8px; background: #000; border-radius: 6px; overflow: hidden; }
+  .nvr-viewer img, .nvr-viewer canvas { width: 100%; display: block; }
+  .nvr-viewer canvas { position: absolute; inset: 0; height: 100%; cursor: crosshair; }
+  .nvr-events { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 6px; }
+  .nvr-ev { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; cursor: pointer; background: var(--field); }
+  .nvr-ev.sel { outline: 2px solid var(--accent); }
+  .nvr-ev img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; background: #000; }
+  .nvr-ev div { padding: 3px 6px; font-size: 12px; line-height: 1.35; }
+  .nvr-ev small { color: var(--muted); }
+  .nvr-cams input[type=text] { min-width: 0; }
+  .nvr-cams .row { flex-wrap: wrap; }
+  #nvrViewerBar[hidden], #nvrViewer[hidden] { display: none !important; }
+</style>
+<div class="nvr-grid" id="nvrGrid"></div>
+<div class="nvr-viewer" id="nvrViewer" hidden>
+  <img id="nvrBig" alt="">
+  <canvas id="nvrMask" width="320" height="240" hidden></canvas>
+</div>
+<div class="row" id="nvrViewerBar" hidden style="margin-top:6px">
+  <span id="nvrViewerTitle" class="grow"></span>
+  <button id="nvrMaskEdit" hidden title="Paint the parts of the picture where movement is normal (trees, washing, a road)">Ignore areas…</button>
+  <button id="nvrMaskSave" hidden class="primary">Save areas</button>
+  <button id="nvrDownload" hidden title="Save the clip as an MJPEG file (VLC plays it)">Download</button>
+  <button id="nvrDelete" hidden>Delete</button>
+  <button id="nvrClose">Close</button>
+</div>
+<div class="row" style="margin-top:8px">
+  <button id="nvrPlay" class="primary">Show on Times Gate</button>
+  <span id="nvrInfo" class="hint grow"></span>
+</div>
+<div id="nvrSetup" hidden></div>
+
+<div class="row" style="margin-top:10px">
+  <strong class="grow">Events</strong>
+  <select id="nvrFilter" aria-label="Which camera"><option value="">All cameras</option></select>
+</div>
+<div class="nvr-events" id="nvrEvents"></div>
+<div class="row"><button id="nvrMore" hidden>Older events</button><span id="nvrUsage" class="hint grow"></span></div>
+
+<details id="nvrSettings" style="margin-top:8px">
+  <summary>Cameras and recording</summary>
+  <p class="hint" id="nvrLocalOnly" hidden>Changes can only be made from the computer running the controller, or a trusted one.</p>
+  <div class="nvr-cams" id="nvrCams"></div>
+  <div class="row">
+    <button id="nvrAdd">Add camera</button>
+    <button id="nvrSaveCams" class="primary">Save cameras</button>
+  </div>
+  <p class="hint" style="margin-top:0">An ESP32-CAM's stream is <code>http://&lt;its address&gt;:81/stream</code>. Any camera giving an MJPEG stream
+    or a JPEG snapshot over http works. <code>test:front-door</code> and the like play the synthetic clips in <code>data/nvr/test</code> as if they were cameras.
+    <b>Record</b> keeps a clip of each event (from 3 seconds before it); without it only a snapshot is kept.</p>
+  <div class="row">
+    <label>Keep events for</label>
+    <input type="number" id="nvrDays" min="1" max="365" style="width:5em"> <span>days, and at most</span>
+    <input type="number" id="nvrGB" min="0.1" max="500" step="0.1" style="width:5em"> <span>GB</span>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="nvrPopup"> Show the cameras on the Times Gate when something moves</label>
+    <span>for</span> <input type="number" id="nvrPopupSecs" min="5" max="600" style="width:5em"> <span>seconds</span>
+  </div>
+  <p class="hint" style="margin-top:0">Only on a Times Gate that isn't showing anything else (no video, no plugin kept updated).</p>
+  <div class="row"><button id="nvrSaveOpts">Save</button><button id="nvrDeleteAll">Delete all events</button></div>
+</details>
+<p class="hint">Watches the cameras for movement all the time, on the controller. On the Times Gate, each screen shows one camera
+  (custom firmware only, not a stock Times Gate); any button there stops it.</p>
