@@ -58,15 +58,19 @@
   document.addEventListener('visibilitychange', refreshAll);
 
   // ---------- the viewer: one camera live, or one event ----------
-  function openViewer(title, src) {
+  function openViewer(title, src, video) {
     stopMask();
     el('nvrViewer').hidden = false; el('nvrViewerBar').hidden = false;
     el('nvrViewerTitle').textContent = title;
-    el('nvrBig').src = src;
+    const img = el('nvrBig'), vid = el('nvrVid');
+    img.hidden = !!video; vid.hidden = !video;
+    if (video) { img.removeAttribute('src'); vid.src = src; vid.play().catch(() => {}); }
+    else { vid.pause(); vid.removeAttribute('src'); vid.load(); img.src = src; }
   }
   function closeViewer() {
     stopMask();
     el('nvrBig').removeAttribute('src');
+    el('nvrVid').pause(); el('nvrVid').removeAttribute('src'); el('nvrVid').load();
     el('nvrViewer').hidden = true; el('nvrViewerBar').hidden = true;
     viewing = null;
     p.el('.nvr-ev.sel')?.classList.remove('sel');
@@ -83,14 +87,14 @@
     p.el('.nvr-ev.sel')?.classList.remove('sel');
     box.classList.add('sel');
     openViewer(`${e.name}, ${when(e.start)}, ${secs(e)} s${e.clip ? '' : ' (snapshot only)'}`,
-      e.clip ? `${API}clip?id=${encodeURIComponent(e.id)}&t=${Date.now()}` : `${API}poster?id=${encodeURIComponent(e.id)}`);
+      e.clip ? `${API}clip?id=${encodeURIComponent(e.id)}` + (e.mp4 ? '' : `&t=${Date.now()}`) : `${API}poster?id=${encodeURIComponent(e.id)}`, e.clip && e.mp4);
     el('nvrMaskEdit').hidden = true;
     el('nvrDownload').hidden = !e.clip;
     el('nvrDelete').hidden = !view?.local;
   }
   el('nvrClose').onclick = closeViewer;
   el('nvrDownload').onclick = () => { if (viewing?.ev) location.href = `${API}clip?id=${encodeURIComponent(viewing.ev.id)}&download=1`; };
-  el('nvrBig').onclick = () => { if (viewing?.ev?.clip && !masking) openEvent(viewing.ev, p.el('.nvr-ev.sel') || document.createElement('div')); };
+  el('nvrBig').onclick = () => { if (viewing?.ev?.clip && !viewing.ev.mp4 && !masking) openEvent(viewing.ev, p.el('.nvr-ev.sel') || document.createElement('div')); };
   el('nvrDelete').onclick = async () => {
     if (!viewing?.ev || !confirm('Delete this event and its pictures?')) return;
     try { await p.api('delete', { id: viewing.ev.id }); closeViewer(); await loadEvents(); } catch (e) { fail(e); }

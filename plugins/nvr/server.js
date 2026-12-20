@@ -7,7 +7,10 @@
 // (the synthetic footage made by the custom firmware's video/cams.py).
 //
 // Settings in data/nvr.json; events in data/nvr/events.json; snapshots and clips in data/nvr/rec/<day>/.
+// A clip is recorded as MJPEG (each picture as it comes), then turned into an H.264 MP4 with ffmpeg when the
+// event ends, about a tenth of the size (kept as MJPEG where ffmpeg isn't installed).
 const fs = require('fs');
+const { spawn } = require('child_process');
 const path = require('path');
 const http = require('http');
 const https = require('https');
@@ -264,11 +267,11 @@ module.exports = tg => {
       if (!ev) return;
       this.ev = null;
       ev.end = Math.max(ev.end, this.lastMotion || ev.end);
-      if (ev.out) ev.out.end();
       const rec = { id: ev.id, cam: ev.cam, name: ev.name, start: ev.start, end: ev.end, peak: ev.peak,
-        clip: !!ev.out && ev.frames > 1, frames: ev.frames, bytes: ev.bytes + (ev.poster?.length || 0),
+        clip: !!ev.out && ev.frames > 1, frames: ev.frames, bytes: ev.bytes + (ev.poster?.length || 0), posterBytes: ev.poster?.length || 0,
         file: path.relative(REC, ev.base).split(path.sep).join('/') };
       if (ev.poster) fs.writeFile(ev.base + '.jpg', ev.poster, () => { });
+      if (ev.out) ev.out.end(() => { if (rec.clip) toMp4(rec); });
       events.unshift(rec);
       prune();
       saveEvents();
@@ -287,9 +290,50 @@ module.exports = tg => {
     return c;
   };
 
+  // ---------- clips to MP4, one at a time ----------
+  const queue = [];
+  let converting = null, noFfmpeg = false;
+  function toMp4(e) {
+    if (noFfmpeg || e.mp4 || queue.includes(e)) return;
+    queue.push(e);
+    if (!converting) convertNext();
+  }
+  function convertNext() {
+    const e = converting = queue.shift();
+    if (!e) return;
+    const src = path.join(REC, e.file + '.mjpeg'), dst = path.join(REC, e.file + '.mp4'), tmp = dst + '.part';
+    if (!events.includes(e) || !fs.existsSync(src)) { converting = null; return convertNext(); }
+    // The pictures came at an uneven pace: play them at the clip's average, so it lasts as long as the event did.
+    const fps = Math.max(1, Math.min(30, (e.frames - 1) / Math.max(0.1, (e.end - e.start) / 1000))).toFixed(2);
+    const cmd = process.platform === 'win32' ? ['ffmpeg'] : ['nice', '-n', '10', 'ffmpeg'];   // below everything else
+    const ff = spawn(cmd[0], [...cmd.slice(1), '-hide_banner', '-loglevel', 'error', '-y', '-f', 'mjpeg', '-framerate', fps, '-i', src,
+      '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '28', '-pix_fmt', 'yuv420p',
+      '-movflags', '+faststart', '-f', 'mp4', tmp], { stdio: ['ignore', 'ignore', 'pipe'] });
+    let err = '';
+    ff.stderr.on('data', d => { err = (err + d).slice(-300); });
+    ff.on('error', x => { if (x.code === 'ENOENT') { noFfmpeg = true; queue.length = 0; tg.log('Clips stay MJPEG: ffmpeg isn\'t installed'); } });
+    ff.on('close', code => {
+      converting = null;
+      if (code === 0 && events.includes(e)) {
+        try {
+          fs.renameSync(tmp, dst);
+          const size = fs.statSync(dst).size;
+          fs.rmSync(src, { force: true });
+          e.bytes = e.bytes - (e.clipBytes ?? (e.bytes - (e.posterBytes || 0))) + size;
+          e.mp4 = true; e.clipBytes = size;
+          saveEvents();
+        } catch (x) { tg.log(`Could not keep the MP4 of ${e.id}: ${x.message}`); }
+      } else {
+        fs.rm(tmp, { force: true }, () => { });
+        if (code !== 0 && !noFfmpeg) tg.log(`Could not make an MP4 of ${e.id}: ${err.trim().split('\n').pop() || 'ffmpeg stopped (' + code + ')'}`);
+      }
+      convertNext();
+    });
+  }
+
   // ---------- keeping the disk in check ----------
   function remove(ev) {
-    for (const ext of ['.mjpeg', '.jpg']) fs.rm(path.join(REC, ev.file + ext), { force: true }, () => { });
+    for (const ext of ['.mjpeg', '.mp4', '.mp4.part', '.jpg']) fs.rm(path.join(REC, ev.file + ext), { force: true }, () => { });
   }
   function prune() {
     const old = Date.now() - s.keepDays * 86400000, limit = s.maxGB * 1e9;
@@ -397,6 +441,8 @@ module.exports = tg => {
 
   startAll();
   prune();
+  // Clips recorded before this, or while ffmpeg was busy or missing: convert them in the background.
+  tg.after(10000, () => events.filter(e => e.clip && !e.mp4).reverse().forEach(toMp4));
 
   return {
     state: unit => ({
@@ -446,9 +492,27 @@ module.exports = tg => {
         res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=86400', 'Content-Length': buf.length });
         res.end(buf);
       },
-      // A recorded clip: played once as an MJPEG stream at the speed it was recorded, or the file (?download=1).
+      // A recorded clip: the MP4 (with ranges, so a <video> can seek), or, not converted yet, played once as an
+      // MJPEG stream at the speed it was recorded; ?download=1 saves the file.
       'GET /clip': ({ query, req, res }) => {
         const e = eventOf(query.get('id'));
+        if (e.mp4) {
+          const f = path.join(REC, e.file + '.mp4');
+          let size;
+          try { size = fs.statSync(f).size; } catch { throw fail('No clip for this event', 404); }
+          const head = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'max-age=86400' };
+          if (query.get('download')) head['Content-Disposition'] = `attachment; filename="${e.id}.mp4"`;
+          const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+          if (m && !query.get('download')) {
+            const a = m[1] === '' ? Math.max(0, size - Number(m[2])) : Number(m[1]);
+            const b = m[1] !== '' && m[2] !== '' ? Math.min(size - 1, Number(m[2])) : size - 1;
+            if (a > b || a >= size) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
+            res.writeHead(206, { ...head, 'Content-Range': `bytes ${a}-${b}/${size}`, 'Content-Length': b - a + 1 });
+            return fs.createReadStream(f, { start: a, end: b }).pipe(res);
+          }
+          res.writeHead(200, { ...head, 'Content-Length': size });
+          return fs.createReadStream(f).pipe(res);
+        }
         let data;
         try { data = fs.readFileSync(path.join(REC, e.file + '.mjpeg')); } catch { throw fail('No clip for this event', 404); }
         if (query.get('download')) {

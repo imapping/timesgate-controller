@@ -8,7 +8,8 @@
   .nvr-tile.rec b { display: block; }
   .nvr-tile em { position: absolute; inset: 0; display: grid; place-items: center; color: #999; font: 12px system-ui, sans-serif; font-style: normal; text-align: center; padding: 4px; }
   .nvr-viewer { position: relative; margin-top: 8px; background: #000; border-radius: 6px; overflow: hidden; }
-  .nvr-viewer img, .nvr-viewer canvas { width: 100%; display: block; }
+  .nvr-viewer img, .nvr-viewer canvas, .nvr-viewer video { width: 100%; display: block; }
+  .nvr-viewer img[hidden], .nvr-viewer video[hidden] { display: none; }
   .nvr-viewer canvas { position: absolute; inset: 0; height: 100%; cursor: crosshair; }
   .nvr-events { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 6px; }
   .nvr-ev { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; cursor: pointer; background: var(--field); }
@@ -23,13 +24,14 @@
 <div class="nvr-grid" id="nvrGrid"></div>
 <div class="nvr-viewer" id="nvrViewer" hidden>
   <img id="nvrBig" alt="">
+  <video id="nvrVid" controls muted playsinline hidden></video>
   <canvas id="nvrMask" width="320" height="240" hidden></canvas>
 </div>
 <div class="row" id="nvrViewerBar" hidden style="margin-top:6px">
   <span id="nvrViewerTitle" class="grow"></span>
   <button id="nvrMaskEdit" hidden title="Paint the parts of the picture where movement is normal (trees, washing, a road)">Ignore areas…</button>
   <button id="nvrMaskSave" hidden class="primary">Save areas</button>
-  <button id="nvrDownload" hidden title="Save the clip as an MJPEG file (VLC plays it)">Download</button>
+  <button id="nvrDownload" hidden title="Save the clip (an MP4; clips not yet converted save as MJPEG, which VLC plays)">Download</button>
   <button id="nvrDelete" hidden>Delete</button>
   <button id="nvrClose">Close</button>
 </div>

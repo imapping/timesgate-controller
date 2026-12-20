@@ -24,8 +24,11 @@ or a trusted one):
   road). A change over half the picture at once is taken as the light changing and ignored.
 - **Events**: each burst of movement (until 5 seconds without any, 2 minutes at most) becomes an event
   with a snapshot at its busiest moment. Cameras with **Record** ticked also keep a clip, from 3 seconds
-  before the movement started, saved as the camera sent it (MJPEG). Click an event to see it; clips can
-  be downloaded.
+  before the movement started. It's recorded as the camera sends it (MJPEG), then turned into an H.264
+  MP4 when the event ends, often a tenth of the size (2 to 4 times smaller on the grainy test footage),
+  with ffmpeg running at low priority, one clip at a time. Without ffmpeg (on a Pi: `sudo apt install
+  ffmpeg`), clips stay MJPEG, and any left over are converted once it's there. Click an event to see it;
+  MP4 clips play with the usual video controls. Clips can be downloaded.
 - **Keeps the disk in check**: events older than the days set, or beyond the space set (2 GB to start),
   are deleted, oldest first.
 - **On the Times Gate**: each screen shows one camera, cropped square, with its name and the time, a red
