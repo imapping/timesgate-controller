@@ -146,11 +146,34 @@
   .btn-row small { color: var(--muted); }
   .list .btn-row button { display: inline-block; width: auto; border: 1px solid var(--line); border-radius: 8px; padding: 4px 9px; background: var(--field); }
   @media (max-width: 520px) { header { padding: 12px 16px; } .gate { gap: 6px; } }
+  /* the Sections menu (nav.js) */
+  .brand { display: flex; align-items: center; gap: 12px; }
+  #navMenu { position: absolute; top: 100%; left: 12px; margin-top: 6px; width: min(760px, calc(100vw - 24px));
+             max-height: calc(100vh - 140px); overflow: auto; background: var(--panel); border: 1px solid var(--line);
+             border-radius: 12px; padding: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.25); z-index: 6; }
+  #navMenu[hidden] { display: none; }
+  #navMenu input { width: 100%; margin-bottom: 10px; }
+  .nav-list { columns: 3 190px; column-gap: 18px; }
+  .nav-group { break-inside: avoid; margin-bottom: 12px; }
+  .nav-head { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 4px 8px; }
+  .nav-list button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 4px 8px; border-radius: 6px; }
+  .nav-list button:hover, .nav-list button:focus-visible { background: var(--field); color: var(--accent); outline: none; }
+  .nav-list button.nav-sub { padding-left: 22px; font-size: 13px; color: var(--muted); }
+  .nav-list button.nav-sub:hover, .nav-list button.nav-sub:focus-visible { color: var(--accent); }
+  section.nav-flash { animation: navflash 1.6s ease-out; }
+  @keyframes navflash { 0%, 35% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 3px transparent; } }
 </style>
 </head>
 <body>
 <header>
-  <h1><a href="https://github.com/imapping/timesgate-controller" target="_blank" rel="noopener" title="TimesGate controller on GitHub">Times<span>Gate</span> Control</a></h1>
+  <div class="brand">
+    <h1><a href="https://github.com/imapping/timesgate-controller" target="_blank" rel="noopener" title="TimesGate controller on GitHub">Times<span>Gate</span> Control</a></h1>
+    <button id="navBtn" aria-haspopup="true" aria-expanded="false" aria-controls="navMenu" title="Jump to a section (press /)">&#9776; Sections</button>
+  </div>
+  <div id="navMenu" hidden role="dialog" aria-label="Jump to a section">
+    <input type="text" placeholder="Find a section…" aria-label="Find a section">
+    <div class="nav-list"></div>
+  </div>
   <div class="row" style="margin:0">
     <select id="unitSel" hidden aria-label="Which Times Gate" title="Which Times Gate this page controls" style="font-weight:600"></select>
     <input type="text" id="ip" placeholder="Device IP" size="13" aria-label="Device IP">
@@ -1201,5 +1224,6 @@ window.addEventListener('load', async () => {
 <script src="scenes.js"></script>
 <script src="plugins.js"></script>
 <script src="buttons.js"></script>
+<script src="nav.js"></script>
 </body>
 </html>

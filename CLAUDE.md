@@ -40,7 +40,8 @@ Web controller for a Divoom Times Gate (five 128×128 screens), running as a Nod
   Wi-Fi box's held inputs without running anything. The key is made in the Buttons card (trusted computers
   only), kept in `data/buttons.json` as `wifiKey`, and never sent to the page.
 - `public/`: the page. `index.html` holds the core controls; `plugins.js` holds the `TG` page API
-  and the plugin loader.
+  and the plugin loader; `nav.js` is the header's Sections menu (built from each card's first `<h2>`,
+  other `<h2>`s as sub-entries; cards get `sec-<title>` ids, plugin cards keep `plugin-<id>`).
 - `plugins/<id>/`: features as plugins (claude, spotify, vinyl, nowplaying, weather, visualizer, github, reports, mowing, mlb, servers, printer, videos,
   hello-live, banner-live, effects-live, news, stocks, stocks-live, nvr, photos, breach).
 - `data/`: plugin settings and secrets. Never serve these. `data/trusted.json` lists other computers
