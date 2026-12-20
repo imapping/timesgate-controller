@@ -1,0 +1,62 @@
+<style>
+  #phGrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; margin-top: 8px;
+            max-height: 420px; overflow-y: auto; padding: 2px; }
+  #phGrid .ph { position: relative; padding: 0; aspect-ratio: 1; overflow: hidden; border-radius: 4px; background: #111; }
+  #phGrid .ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  #phGrid .ph.on { outline: 3px solid var(--accent, #4fa3ff); outline-offset: -3px; }
+  #phGrid .ph .tick { position: absolute; top: 4px; left: 4px; width: 18px; height: 18px; border-radius: 50%;
+            border: 2px solid #fff; background: rgba(0,0,0,.35); display: none; }
+  #phGrid.selecting .ph .tick { display: block; }
+  #phGrid .ph.on .tick { background: var(--accent, #4fa3ff); }
+  #phDrop.over { outline: 2px dashed var(--accent, #4fa3ff); outline-offset: 4px; }
+  #phDrop [hidden], section:has(#phDrop) .pl-controls[hidden] { display: none !important; }
+</style>
+<div id="phDrop">
+  <div class="row">
+    <label>Album</label>
+    <select id="phAlbum"></select>
+    <button id="phRename" title="Rename this album">Rename…</button>
+    <label class="grow" style="text-align:right"><input type="file" id="phFiles" accept="image/*" multiple hidden>
+      <button id="phAdd" class="primary">Add photos…</button></label>
+  </div>
+  <div class="row">
+    <label>Tapping a photo shows it</label>
+    <select id="phTap"><option value="span">across all 5 screens</option><option value="sel">on the selected screens</option></select>
+    <button id="phSelect">Select…</button>
+    <span id="phInfo" class="hint" style="margin:0"></span>
+  </div>
+  <div class="row" id="phSelBar" hidden>
+    <span id="phSelCount" class="hint" style="margin:0"></span>
+    <button id="phSelAll">All</button>
+    <button id="phMove">Move to album…</button>
+    <button id="phDelete">Delete</button>
+    <button id="phSelDone">Done</button>
+  </div>
+  <div id="phGrid"></div>
+</div>
+
+<h3 style="margin:14px 0 6px">Slideshow</h3>
+<div class="row">
+  <button id="phPrev" title="Previous photo">&#9664;</button>
+  <button id="phPlay" class="primary">Start slideshow</button>
+  <button id="phNext" title="Next photo">&#9654;</button>
+  <span id="phShowInfo" class="hint" style="margin:0"></span>
+</div>
+<div class="row">
+  <label>Play</label>
+  <select id="phPlayAlbum"></select>
+  <label>every</label>
+  <input id="phSeconds" type="number" min="6" max="3600" step="1" style="width:5em"> <span>s</span>
+</div>
+<div class="row">
+  <select id="phLayout"><option value="wide">One photo across all five</option><option value="each">A photo on each screen</option></select>
+  <select id="phOrder"><option value="shuffle">Shuffle</option><option value="added">In order</option></select>
+  <select id="phFit"><option value="cover">Fill (crop)</option><option value="contain">Whole photo</option></select>
+</div>
+<div class="row">
+  <label><input type="checkbox" id="phSmooth"> Smooth: crossfade and a slow pan (custom firmware)</label>
+</div>
+<div id="phSetup" hidden></div>
+<p class="hint">Photos are kept on the controller, shrunk to 1600 pixels. On a Times Gate with custom firmware based on Pentadeck,
+  the slideshow fades between photos and pans slowly across each one, and its left and right buttons change photo.
+  Other Times Gates change the picture as each slide ends.</p>

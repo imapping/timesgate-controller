@@ -1,0 +1,10 @@
+{
+  "id": "photos",
+  "name": "Photos",
+  "version": "1.0.0",
+  "description": "A photo gallery kept on the controller, in albums: tap a photo to show it, or play a slideshow (smooth crossfades on custom Pentadeck-based firmware).",
+  "author": "TimesGate",
+  "panel": "panel.html",
+  "scripts": ["panel.js"],
+  "order": 31
+}
