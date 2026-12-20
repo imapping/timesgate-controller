@@ -40,6 +40,49 @@
   }
   p.onState(apply);
 
+  // ---------- the camera ----------
+  const box = $p('#prCamBox'), img = $p('#prCamImg');
+  let cropping = 0;                     // while a slider moves, the saved crop doesn't overwrite it
+  const crop = () => ({ zoom: +$p('#prCamZoom').value, x: +$p('#prCamX').value, y: +$p('#prCamY').value });
+  // The band the Times Gate shows, over the picture (16:9), as cam-wall.js crops it.
+  function band() {
+    const c = crop(), w = $p('#prCamFive').checked ? 640 : 512;
+    const sw = 1 / c.zoom, sh = Math.min(1, sw * 16 / 9 * 128 / w);
+    const b = $p('#prCamBand').style;
+    b.left = (1 - sw) * c.x * 100 + '%'; b.width = sw * 100 + '%';
+    b.top = (1 - sh) * c.y * 100 + '%'; b.height = sh * 100 + '%';
+  }
+  function camApply(s) {
+    if (!s.camera) return;
+    if (Date.now() > cropping) {
+      $p('#prCamZoom').value = s.crop.zoom; $p('#prCamX').value = s.crop.x; $p('#prCamY').value = s.crop.y;
+    }
+    $p('#prCamFive').checked = s.camFive; $p('#prCamAuto').checked = s.autoCamera;
+    const playing = s.camera.playing;
+    $p('#prCamShow').textContent = playing ? 'Stop on Times Gate' : 'Show on Times Gate';
+    $p('#prCamShow').dataset.on = playing ? '1' : '';
+    $p('#prCamMsg').textContent = s.camera.error ? s.camera.error : box.open && !imgOk ? 'Connecting to the camera…' : '';
+    band();
+  }
+  p.onState(camApply);
+  let imgOk = false;
+  img.onload = () => { imgOk = true; $p('#prCamMsg').textContent = ''; };
+  img.onerror = () => { imgOk = false; };
+  box.ontoggle = () => {
+    imgOk = false;
+    img.src = box.open ? `/api/printer/camera?t=${Date.now()}` : '';
+    if (!box.open) img.removeAttribute('src');
+    $p('#prCamMsg').textContent = box.open ? 'Connecting to the camera…' : '';
+  };
+  let saveT = null;
+  for (const id of ['#prCamZoom', '#prCamX', '#prCamY']) $p(id).oninput = () => {
+    cropping = Date.now() + 3000; band();
+    clearTimeout(saveT); saveT = setTimeout(() => call('options', { crop: crop() }), 250);
+  };
+  $p('#prCamFive').onchange = e => { band(); call('options', { camFive: e.target.checked }); };
+  $p('#prCamAuto').onchange = e => call('options', { autoCamera: e.target.checked });
+  $p('#prCamShow').onclick = () => call($p('#prCamShow').dataset.on ? 'unwatch' : 'watch', {});
+
   $p('#prRefresh').onclick = () => call('refresh', {});
   $p('#prRainbow').onchange = e => call('options', { rainbow: e.target.checked });
   $p('#prAuto').onchange = e => call('options', { autoShow: e.target.checked });

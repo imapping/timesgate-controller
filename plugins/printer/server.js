@@ -5,7 +5,9 @@
 // Settings in data/printer.json: { host, serial, code, rainbow, autoShow }. The access code is set from this
 // computer (or a trusted one) only, and never sent to the page.
 const crypto = require('crypto');
+const path = require('path');
 const { connect } = require('./mqtt.js');
+const { camera } = require('./camera.js');
 const { prParts, PR_SPEED } = require('./public/render.js');
 
 const PUSHALL_MS = 10 * 60 * 1000;   // a full report now and then (Bambu asks that it isn't more often than every 5 minutes)
@@ -26,6 +28,7 @@ const num = v => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : 
 module.exports = tg => {
   const s = tg.settings;
   s.host ??= ''; s.serial ??= ''; s.code ??= ''; s.rainbow ??= true; s.autoShow ??= false;
+  s.crop ??= { zoom: 1.5, x: 0.2, y: 0.25 }; s.camFive ??= false; s.autoCamera ??= false;
   let m = null, connected = false, error = '', report = {}, reportAt = 0, retryMs = 5000, retry = null, pushTimer = null;
   let lastState = null, finishedAt = null, drawnKey = '', drawnAt = 0, gen = 0;
 
@@ -125,7 +128,11 @@ module.exports = tg => {
       else if (busy(v.state) && !busy(lastState) && lastState !== 'paused') {
         finishedAt = null;
         tg.log(`Print started: ${v.job || 'a print'}`);
-        if (s.autoShow && !tg.isLive()) tg.setLive(true);
+        if (s.autoCamera) for (const u of tg.units()) {
+          if (!tg.stream.ready(u.id) || tg.stream.status(u.id)) continue;
+          try { watch(u.id); } catch (e) { tg.log(e.message); }
+        }
+        else if (s.autoShow && !tg.isLive()) tg.setLive(true);
       }
     }
     const key = JSON.stringify([v.state, v.job, v.stage, v.percent, v.remainingMin, v.layer, v.layers, v.nozzle, v.bed, v.chamber, v.trays, v.errorCode]);
@@ -142,8 +149,49 @@ module.exports = tg => {
 
   tg.after(1500, start);
 
+  // ---------- the camera ----------
+  const cam = camera({
+    url: () => ready() ? `rtsps://bblp:${encodeURIComponent(s.code)}@${s.host}:322/streaming/live/1` : '',
+    log: (...a) => tg.log(...a),
+  });
+  // The printer says whether its stream is on (ipcam.rtsp_url is "disable" until LAN Only Liveview is on).
+  const camOff = () => String(report.ipcam?.rtsp_url || '') === 'disable';
+  const camState = unit => ({
+    on: cam.watching() > 0, online: !!cam.frame && Date.now() - cam.at < 10000,
+    error: camOff() ? 'Turn on LAN Only Liveview in the printer\'s network settings to see its camera.' : cam.error,
+    playing: !!tg.stream.playing(unit),
+  });
+
+  // The camera on a Times Gate: a band of it across screens 1-4 (or all five) and the progress on screen 5.
+  const views = new Map();    // unit -> its letting go of the camera
+  function watch(unit) {
+    if (!ready()) throw Object.assign(new Error('Set up the printer in the 3D printer card first.'), { status: 400 });
+    if (camOff()) throw Object.assign(new Error(camState(unit).error), { status: 400 });
+    let sent = -1;
+    views.get(unit)?.();
+    views.set(unit, cam.watch());
+    tg.stream.start(unit, {
+      name: 'Printer camera', fps: 5,
+      render: {
+        file: path.join(tg.dir, 'cam-wall.js'), width: 640,
+        state: () => {
+          const v = view(), fresh = cam.seq !== sent && cam.frame;
+          sent = cam.seq;
+          return {
+            jpeg: fresh ? cam.frame : null, online: !!cam.frame && Date.now() - cam.at < 10000, error: cam.error,
+            crop: s.crop, five: s.camFive, clock: new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }),
+            info: { state: v.state, percent: v.percent, left: v.remainingMin, layer: v.layer, layers: v.layers,
+              done: v.finishedAt ? new Date(v.finishedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '' },
+          };
+        },
+      },
+      onEnd: () => { views.get(unit)?.(); views.delete(unit); tg.update(); },
+    });
+  }
+
   const localOnly = ctx => { if (!ctx.local) throw Object.assign(new Error('Set up the printer from the computer running the controller, or one it trusts.'), { status: 403 }); };
-  const state = () => ({ host: s.host, serial: s.serial, hasCode: !!s.code, rainbow: s.rainbow, autoShow: s.autoShow, connected, ...view() });
+  const state = unit => ({ host: s.host, serial: s.serial, hasCode: !!s.code, rainbow: s.rainbow, autoShow: s.autoShow, connected, ...view(),
+    camera: camState(unit), crop: s.crop, camFive: s.camFive, autoCamera: s.autoCamera });
 
   return {
     render: () => {
@@ -151,12 +199,29 @@ module.exports = tg => {
       return { speed: PR_SPEED, parts: prParts(view()) };
     },
     state,
-    stop,
+    stop: () => { stop(); cam.stop(); },
     routes: {
+      // The camera live, as an MJPEG stream (an <img> plays it): a picture about once a second.
+      'GET /camera': ({ req, res }) => {
+        if (!ready()) throw Object.assign(new Error('Set up the printer first.'), { status: 400 });
+        res.writeHead(200, { 'Content-Type': 'multipart/x-mixed-replace; boundary=tgframe', 'Cache-Control': 'no-store', Connection: 'close' });
+        const part = j => {
+          if (res.writableLength > 500000) return;
+          res.write(`--tgframe\r\nContent-Type: image/jpeg\r\nContent-Length: ${j.length}\r\n\r\n`);
+          res.write(j); res.write('\r\n');
+        };
+        const letGo = cam.watch();
+        if (cam.frame) part(cam.frame);
+        cam.listeners.add(part);
+        tg.update();
+        req.on('close', () => { cam.listeners.delete(part); letGo(); tg.update(); });
+      },
+      'POST /watch': ({ unit }) => { watch(unit); return state(unit); },
+      'POST /unwatch': ({ unit }) => { tg.stream.stop(unit); return state(unit); },
       'GET /view': () => view(),
       // The printer's whole last report, to see what a new model sends (trusted computers only).
       'GET /raw': ctx => { localOnly(ctx); return { connected, reportAt, report }; },
-      'POST /refresh': () => { pushall(); return state(); },
+      'POST /refresh': ({ unit }) => { pushall(); return state(unit); },
       // { host, serial, code } (trusted computers only), { rainbow }, { autoShow }
       'POST /options': ctx => {
         const b = ctx.body || {};
@@ -168,16 +233,21 @@ module.exports = tg => {
           if (!/^\S{6,32}$/.test(code)) throw Object.assign(new Error('The access code is the 8 characters on the printer\'s network (LAN) settings.'), { status: 400 });
           const moved = host !== s.host || serial !== s.serial || code !== s.code;
           Object.assign(s, { host, serial, code });
-          if (moved) { report = {}; reportAt = 0; lastState = null; finishedAt = null; error = ''; retryMs = 5000; start(); }
+          if (moved) { report = {}; reportAt = 0; lastState = null; finishedAt = null; error = ''; retryMs = 5000; start(); cam.restart(); }
         }
-        for (const k of ['rainbow', 'autoShow']) if (typeof b[k] === 'boolean') s[k] = b[k];
+        for (const k of ['rainbow', 'autoShow', 'camFive', 'autoCamera']) if (typeof b[k] === 'boolean') s[k] = b[k];
+        if (b.crop && typeof b.crop === 'object') {
+          const c = (v, lo, hi, d) => (Number.isFinite(Number(v)) ? Math.max(lo, Math.min(hi, Number(v))) : d);
+          s.crop = { zoom: c(b.crop.zoom, 1, 4, s.crop.zoom), x: c(b.crop.x, 0, 1, s.crop.x), y: c(b.crop.y, 0, 1, s.crop.y) };
+        }
         tg.save();
-        return state();
+        return state(ctx.unit);
       },
     },
     actions: {
       refresh: { label: 'ask the printer for a full report', run: () => pushall() },
       test: { label: 'test the "print finished" light', run: () => alert('Test: print finished') },
+      camera: { label: 'show the printer camera (again: stop it)', run: ({ unit } = {}) => { const u = tg.units().find(x => x.id === unit)?.id || tg.units()[0]?.id; return tg.stream.playing(u) ? tg.stream.stop(u) : watch(u); } },
     },
   };
 };

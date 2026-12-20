@@ -11,6 +11,30 @@
   <label><input type="checkbox" id="prAuto"> Put it on the Times Gate when a print starts</label>
 </div>
 
+<details id="prCamBox" style="border-top:1px solid var(--line);margin-top:10px">
+  <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);padding:10px 0 4px">Camera</summary>
+  <div id="prCamWrap" style="position:relative;max-width:640px;aspect-ratio:16/9;background:#111;border-radius:6px;overflow:hidden;margin:6px 0">
+    <img id="prCamImg" alt="The printer's camera" style="width:100%;height:100%;display:block;object-fit:cover">
+    <div id="prCamBand" title="What the Times Gate shows" style="position:absolute;border:2px solid #f26b1d;box-shadow:0 0 0 9999px rgba(0,0,0,.35);pointer-events:none"></div>
+    <div id="prCamMsg" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#aaa;font-size:13px;text-align:center;padding:12px"></div>
+  </div>
+  <div class="row">
+    <button id="prCamShow" class="primary">Show on Times Gate</button>
+    <label><input type="checkbox" id="prCamFive"> All five screens (no progress on screen 5)</label>
+  </div>
+  <div class="row" style="gap:14px;flex-wrap:wrap">
+    <label>Zoom <input type="range" id="prCamZoom" min="1" max="4" step="0.1" style="width:110px"></label>
+    <label>Across <input type="range" id="prCamX" min="0" max="1" step="0.01" style="width:110px"></label>
+    <label>Up / down <input type="range" id="prCamY" min="0" max="1" step="0.01" style="width:110px"></label>
+  </div>
+  <div class="row">
+    <label><input type="checkbox" id="prCamAuto"> When a print starts, show the camera (instead of the progress screens)</label>
+  </div>
+  <p class="hint">The orange box is what the Times Gate shows. The printer sends a new picture about once a second; it's read only
+    while this is open or the Times Gate shows it. Needs <b>LAN Only Liveview</b> on in the printer's network settings
+    (LAN Only itself can stay off) and ffmpeg on the computer running the controller.</p>
+</details>
+
 <details class="vn-settings" id="prSetupBox" style="border-top:1px solid var(--line);margin-top:10px">
   <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);padding:10px 0 4px">Printer</summary>
   <p class="hint" style="margin-top:4px">From the printer's screen: its <b>IP address</b> and <b>access code</b> (in its network / LAN settings) and its

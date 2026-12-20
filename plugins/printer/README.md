@@ -12,6 +12,26 @@ When a print finishes or fails, the rainbow edge light comes on (on the Times Ga
 It can also put the printer on the Times Gate when a print starts. Buttons can use `printer.refresh`
 and `printer.test`.
 
+## Camera
+
+The card's **Camera** section shows the printer's camera live, with an orange box for the part the
+Times Gate shows. **Show on Times Gate** puts that band of the picture across screens 1 to 4, with the
+progress on screen 5 (the percent, the time left and the layer), or across all five screens. Zoom,
+Across and Up / down move the box. It can also come on by itself when a print starts, instead of the
+progress screens. Buttons can use `printer.camera` (pressed again, it stops).
+
+It needs:
+- **LAN Only Liveview** turned on in the printer's network settings. LAN Only itself can stay off, so
+  Bambu Handy and cloud printing keep working.
+- **ffmpeg** on the computer running the controller (on a Pi: `sudo apt install ffmpeg`).
+- A Times Gate with the custom firmware (it's live video).
+
+The camera is read only while the card's Camera section is open or a Times Gate shows it, and stops
+20 seconds after that. The printer streams 1080p H.264 over RTSPS (port 322, user `bblp`, the access
+code). Only its key frames are decoded, about one a second, which costs a Pi about a tenth of one core.
+Tested on a P2S; X1 and H2 printers use the same stream. P1 and A1 printers use a different camera
+feed (port 6000), which this doesn't read.
+
 ## Setting it up
 
 From the printer's screen:
