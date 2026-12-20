@@ -1,0 +1,31 @@
+<style>
+  #brKeys { outline: none; border: 2px dashed #555; border-radius: 6px; padding: 10px; text-align: center; cursor: pointer; margin-top: 8px; }
+  #brKeys:focus { border-color: var(--accent, #4fa3ff); background: rgba(79,163,255,.08); }
+  #brHelp td { padding: 1px 10px 1px 0; vertical-align: top; }
+  #brSetup[hidden], #brKeys[hidden] { display: none !important; }
+</style>
+<div class="row">
+  <button id="brPlay" class="primary">Play</button>
+  <span id="brInfo" class="hint" style="margin:0"></span>
+</div>
+<div class="row">
+  <label for="brVol">Sound</label>
+  <input type="range" id="brVol" min="0" max="100" step="5" style="width:10em">
+  <span id="brVolText" class="hint" style="margin:0"></span>
+  <label><input type="checkbox" id="brLights"> Side lights</label>
+</div>
+<div id="brKeys" tabindex="0" hidden>Click here to play with the keyboard</div>
+<div id="brSetup" hidden></div>
+<table id="brHelp" class="hint" style="margin-top:8px">
+  <tr><td><b>Joystick box</b></td><td><b>Keyboard</b></td><td></td></tr>
+  <tr><td>Joystick</td><td>Arrows or W A S D</td><td>move, turn</td></tr>
+  <tr><td>Top 1 / Bottom 1</td><td>Space or Ctrl</td><td>fire (and start, next, retry)</td></tr>
+  <tr><td>Top 2 / Bottom 2</td><td>Tab or 1 / 2</td><td>change weapon</td></tr>
+  <tr><td>Top 3 / Bottom 3</td><td>Q or ,</td><td>step left</td></tr>
+  <tr><td>Top 4 / Bottom 4</td><td>E or .</td><td>step right</td></tr>
+  <tr><td>Side red</td><td>Esc</td><td>quit</td></tr>
+</table>
+<div id="brBest" class="hint"></div>
+<p class="hint">An original first-person shooter: fight through three sectors of a station overrun by drones, crawlers and sentinels,
+  find the keycards, and reach the green pad. The sound comes from the Times Gate's own buzzer. With Side lights on, the lights glow amber on the side danger is coming from, flash red on the side you're hit from, and go all red when you die. Doors open as you walk up to them. While it plays, the joystick box controls the game
+  instead of its usual actions. Needs a Times Gate with custom firmware based on Pentadeck: it doesn't work on a stock Times Gate.</p>

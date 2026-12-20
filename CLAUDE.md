@@ -13,8 +13,9 @@ Web controller for a Divoom Times Gate (five 128×128 screens), running as a Nod
   - State is in `engine.json`.
 - `plugin-host.js`: loads `plugins/*`, the `tg` toolkit, install/remove, and actions.
 - `stream.js`: live 640x128 video to a Times Gate running custom firmware based on Pentadeck (not a stock one),
-  for plugins as `tg.stream` (Videos, Hello Live, Text Banner Live, Effects Live, Stocks Live, Cameras, Photos). One stream per unit; a picture
+  for plugins as `tg.stream` (Videos, Hello Live, Text Banner Live, Effects Live, Stocks Live, Cameras, Photos, Station Breach). One stream per unit; a picture
   sent to the unit ends it. `stream-worker.js` draws frames in a thread of its own; device tokens are in `data/stream.json`.
+  A short `lead` (games) keeps only that much queued on the device: `steer()` trims or tops up the queue from its figures.
 - `fonts.js`: the screens' font names (Noto Sans on a Pi), for plugin-host.js and the drawing thread.
 - `mic.js`: the shared microphone or direct input. It captures 44.1 kHz stereo and derives mono 22.05 kHz for
   plugins (analysis, clips). `GET /api/mic/stream` plays it live as an endless WAV (`?hq` for the stereo capture, `?hq&keep` for a recording that never drops sound; trusted computers only, unless the
@@ -33,6 +34,7 @@ Web controller for a Divoom Times Gate (five 128×128 screens), running as a Nod
   edge flash); buttons without a fixed unit act on it.
   A Wi-Fi button box (an ESP32 in place of the USB encoder) posts `POST /api/buttons/input { id, down }`
   on each change and `/api/buttons/heartbeat { held: [ids] }` every 10 s, with `Authorization: Bearer <key>`.
+  A plugin can take the box over (a game: `tg.buttons.capture`), and then presses run no actions.
   It uses the USB box's input ids, so it shares their assignments. Each held input records its source
   (`usb`/`wifi`) so neither box releases the other's. A heartbeat only releases; 30 s of silence drops the
   Wi-Fi box's held inputs without running anything. The key is made in the Buttons card (trusted computers
@@ -40,7 +42,7 @@ Web controller for a Divoom Times Gate (five 128×128 screens), running as a Nod
 - `public/`: the page. `index.html` holds the core controls; `plugins.js` holds the `TG` page API
   and the plugin loader.
 - `plugins/<id>/`: features as plugins (claude, spotify, vinyl, nowplaying, weather, visualizer, github, reports, mowing, mlb, servers, printer, videos,
-  hello-live, banner-live, effects-live, news, stocks, stocks-live, nvr, photos).
+  hello-live, banner-live, effects-live, news, stocks, stocks-live, nvr, photos, breach).
 - `data/`: plugin settings and secrets. Never serve these. `data/trusted.json` lists other computers
   treated as local (allowed to change setup and tokens), for a Pi with no screen.
 - `scripts/install-pi.sh`: installs it on a Raspberry Pi as a systemd service (run over SSH from the PC).

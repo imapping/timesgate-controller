@@ -11,6 +11,7 @@ const { createCanvas, loadImage, GlobalFonts } = require('@napi-rs/canvas');
 const mic = require('./mic');
 const listening = require('./listening');
 const stream = require('./stream');
+const buttons = require('./buttons');
 globalThis.makeCanvas = (w, h) => createCanvas(w, h);
 
 require('./fonts');   // the screens' font names, on a Pi too
@@ -90,6 +91,19 @@ function makeToolkit(rec) {
       status: unit => stream.status(unit),                         // whatever is streaming there: { owner, name, … } or null
       ready: unit => stream.hasToken(unit),                        // has its device token
       wall: () => stream.wall(),                                   // { width, gap }: draw this wide to look through the screens like windows
+      beep: (unit, notes, volume) => stream.beep(unit, notes, volume),   // the buzzer: "hz:ms hz-to:ms 0:ms …" (custom firmware)
+      leds: (unit, parts, brightness) => stream.leds(unit, parts, brightness),   // the RGB lights: [[from, to, 'RRGGBB'], …], or null to give them back
+    },
+    // The button box (USB or Wi-Fi). capture(fn): every press and release goes to fn({ id, name, down })
+    // instead of running its action, until the returned function is called (or the plugin stops).
+    buttons: {
+      capture(fn) {
+        const off = buttons.capture(id, fn);
+        const stop = () => { off(); rec.cleanups.delete(stop); };
+        rec.cleanups.add(stop);
+        return stop;
+      },
+      selected: () => buttons.selectedUnit(),                      // the Times Gate the box is set to
     },
     // The microphone (runs only while something listens or records)
     mic: {

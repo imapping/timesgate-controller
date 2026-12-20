@@ -101,24 +101,50 @@ function onReport(buf) {
   for (const [id, st] of down) if (st.src === 'usb' && !on.has(id)) released(id, st);
 }
 
+// ---------- a plugin playing with the box (a game) ----------
+// While captured, every press and release goes to the plugin's fn({ id, name, down }) and runs no
+// action. A press made before the capture is let go of without running anything.
+let captured = null;           // { owner, fn }
+function capture(owner, fn) {
+  if (captured && captured.owner !== owner) captured.release?.();
+  const c = { owner, fn };
+  c.release = () => {
+    if (captured !== c) return;
+    captured = null;
+    for (const st of down.values()) st.captured = true;      // held keys: their release runs nothing
+  };
+  captured = c;
+  for (const st of down.values()) { clearTimeout(st.timer); st.captured = true; }
+  return c.release;
+}
+function tell(id, isDown) {
+  try { captured.fn({ id, name: conf.inputs[id]?.name || defaultName(id), down: isDown }); }
+  catch (e) { log(`${captured.owner}: ${e.message}`); }
+}
+
 // src: 'usb' or 'wifi', so each box only releases its own presses
 function pressed(id, now, src) {
   if (!conf.inputs[id]) { conf.inputs[id] = { name: defaultName(id), press: null, hold: null }; save(); }
   const b = conf.inputs[id], st = { at: now, held: false, timer: null, src };
   down.set(id, st);
   last = { id, at: now, kind: 'press' };
+  if (captured) { st.captured = true; return tell(id, true); }
   if (!b.hold) return fire(id, b.press, 'press');          // no hold action: act straight away
   st.timer = setTimeout(() => { st.held = true; last = { id, at: Date.now(), kind: 'hold' }; fire(id, b.hold, 'hold'); }, HOLD_MS);
 }
 function released(id, st) {
   down.delete(id);
   clearTimeout(st.timer);
+  if (st.captured) { if (captured) tell(id, false); return; }
   const b = conf.inputs[id];
   if (b && b.hold && !st.held) fire(id, b.press, 'press');
 }
 // Forget one box's presses without running anything (it was unplugged or went quiet).
 function dropAll(src) {
-  for (const [id, st] of down) if (st.src === src) { clearTimeout(st.timer); down.delete(id); }
+  for (const [id, st] of down) if (st.src === src) {
+    clearTimeout(st.timer); down.delete(id);
+    if (st.captured && captured) tell(id, false);            // a game must not think it's still held
+  }
 }
 
 // ---------- the Wi-Fi button box ----------
@@ -227,4 +253,4 @@ function init(run, eng) {
 }
 
 module.exports = { init, status, setInput, setOptions, forget, useDevice, SWITCH_ACTION,
-  checkKey, wifiInput, wifiHeartbeat, setWifiKey };
+  checkKey, wifiInput, wifiHeartbeat, setWifiKey, capture, selectedUnit: () => selectedUnit()?.id || null };

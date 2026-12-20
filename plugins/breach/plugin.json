@@ -1,0 +1,10 @@
+{
+  "id": "breach",
+  "name": "Station Breach",
+  "version": "1.0.0",
+  "description": "A first-person shooter across the five screens, played with the joystick box or the keyboard (needs custom Pentadeck-based firmware: not a stock Times Gate).",
+  "author": "TimesGate",
+  "panel": "panel.html",
+  "scripts": ["panel.js"],
+  "order": 44
+}

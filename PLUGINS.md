@@ -207,6 +207,11 @@ tg.stream.start(unit, {
 - Drawing that takes more than a few milliseconds a frame belongs in a thread of its own: give
   `render: { file, state(i), width }` in place of `frame`. `file` is a module (your render.js) whose
   `frame(ctx, state)` draws `state(i)`, a plain object, in that thread. Effects Live does this.
+- **Games: `lead`.** Frames are normally made a second ahead, which is smooth but slow to answer a
+  button. `lead: 0.15` (seconds, 0.1 at the least) keeps only that much queued on the device, so what
+  you press shows about a quarter of a second later; the controller watches the device's queue and
+  steers it there. Make each frame from the game's state as it is when asked (not from `i`). Station
+  Breach does this.
 - The device needs its token, kept by the controller in `data/stream.json`. On the page,
   `TG.streamSetup(box, ready)` shows the box to enter it in, given `tg.stream.ready(unit)` from your state.
 
@@ -237,6 +242,10 @@ tg.stream.start(unit, {
 | `tg.listening.favourite(title, artist, on)` | Makes a song a favourite (or not). Favourites are in a `favourites` table (`title, artist, at`; names compare whatever the capitals), which `query` can read. On the page, `TG.favButton(song, after?)` returns a star button for `{ title, artist, fav }`. |
 | `tg.stream.start(unit, opts)`, `tg.stream.stop(unit?)` | Live video on a Times Gate with custom firmware (see **Live video**). `stop` ends this plugin's stream on that unit, or on all of them. |
 | `tg.stream.wall()` | `{ width, gap }`: the wall the screens are windows in (see **Live video**) |
+| `tg.stream.beep(unit, notes, volume)` | A sound on the Times Gate's buzzer (custom firmware): `notes` like `"3400-1100:60 0:20 2093:80"`, each `hz:ms`, `hz-to:ms` (a glide) or `0:ms` (a rest); volume 0–100. It cuts off whatever is playing; the piezo is loudest around 2.5–4 kHz. Station Breach uses it. |
+| `tg.stream.leds(unit, parts, brightness)` | The Times Gate's RGB lights (custom firmware): `parts` is `[[from, to, 'RRGGBB'], …]` over the 45 lights (left side 0–19, back 20–24, right side 25–44), brightness 0–255 (160 if left out); `null` gives them back to the device's own effects. Call it as often as you like: only changes are sent. Station Breach uses it. |
+| `tg.buttons.capture(fn)` | Take over the button box (USB or Wi-Fi) for a game: every press and release goes to `fn({ id, name, down })` instead of running its action, until you call the function it returns (or the plugin stops). Inputs held when it starts run nothing when let go. `name` is the input's name on the Buttons card. |
+| `tg.buttons.selected()` | The id of the Times Gate the button box is set to |
 | `tg.stream.playing(unit)`, `tg.stream.status(unit)`, `tg.stream.ready(unit)` | This plugin's stream there (`{ name, fps, stats }` or null); whatever streams there (`{ owner, name, … }` or null); whether the unit has its device token |
 | `tg.listening.available`, `tg.listening.stats()` | Whether the log works (it needs better-sqlite3), and `{ plays, first, last }` |
 

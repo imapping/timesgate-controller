@@ -19,6 +19,7 @@ const { fit } = require('./stream-worker');
 const FILE = path.join(__dirname, 'data', 'stream.json');
 const MAX_FPS = 20;
 const LEAD_S = 1;              // frames made ahead of the device's clock (its queue holds 16)
+const PREFILL = 8;             // the device starts showing once it has this many queued
 
 let engine = null;
 let conf = { tokens: {} };
@@ -36,7 +37,8 @@ const log = (...a) => console.log(new Date().toLocaleTimeString(), '[stream]', .
 const streams = new Map();     // unit id -> Stream
 
 class Stream {
-  // opts: { name, fps, quality, onNav(steps), onEnd(reason), and one of:
+  // opts: { name, fps, quality, lead, onNav(steps), onEnd(reason), and one of:
+  //   lead: seconds drawn ahead of the screens (default 1; a game wants as little as the network allows)
   //   frame(i) -> a 640x128 canvas | a JPEG Buffer | a Promise of one: drawn here, or
   //   render: { file, state(i), width }: drawn in a thread of its own by file's frame(ctx, state(i)) }
   // A canvas wider than 640 (such as wall().width) is a wall with the screens as windows: see stream-worker.js.
@@ -48,6 +50,7 @@ class Stream {
     this.fps = Math.max(1, Math.min(MAX_FPS, Number(opts.fps) || MAX_FPS));
     this.opts = opts;
     this.q = { now: opts.quality || 88, max: opts.quality || 88 };
+    this.lead = Math.max(0.1, Math.min(LEAD_S, Number(opts.lead) || LEAD_S));
     this.made = 0;
     this.stats = null;
     this.ended = false;
@@ -91,12 +94,16 @@ class Stream {
     this.watch = setInterval(() => this.poll(), 250);
   }
 
-  // Keep LEAD_S ahead of the device's clock; the socket's own backpressure covers a slow device.
+  // Keep `lead` seconds ahead of the device's clock; the socket's own backpressure covers a slow device.
+  // A short lead still sends the device's first PREFILL frames at once, so it starts showing straight
+  // away; sending then pauses until its queue has drained to the lead.
   async fill() {
     if (this.busy || this.ended) return;
     this.busy = true;
     try {
-      const sock = this.sock, due = Math.floor((Date.now() - this.t0) / 1000 * this.fps + LEAD_S * this.fps);
+      const sock = this.sock;
+      let due = Math.floor((Date.now() - this.t0) / 1000 * this.fps + this.lead * this.fps);
+      if (this.lead < LEAD_S) due = Math.max(due, PREFILL);
       while (!this.ended && this.made < due && sock.writableLength < 64 * 1024) {
         const jpeg = await this.jpeg(this.made);
         if (this.ended || this.sock !== sock) break;      // stopped, or started again meanwhile
@@ -132,6 +139,7 @@ class Stream {
       const j = await r.json();
       const w = j.wide || {}, x = (j.screens || [])[5] || {};
       this.stats = { fps: x.shown_fps, late: w.late, queued: w.queued, kb: x.kb_s, quality: this.q.now };
+      if (this.lead < LEAD_S) this.steer(w);
       const now = [w.next || 0, w.prev || 0];
       if (this.seen && !this.ended) {
         const step = (now[0] - this.seen[0]) - (now[1] - this.seen[1]);
@@ -139,6 +147,21 @@ class Stream {
       }
       this.seen = now;
     } catch { } finally { this.polling = false; }
+  }
+
+  // A short lead: the device starts reading a little after this clock started, which leaves extra
+  // frames in its queue, and Wi-Fi now and then holds frames back. Every two seconds: if the queue ran
+  // dry and a frame was late, send one more frame ahead; if it never got down to the lead, hold back
+  // what it never used.
+  steer(w) {
+    const st = this.steerState || (this.steerState = { mins: [], late: w.late });
+    st.mins.push(w.queued);
+    if (st.mins.length < 8) return;
+    const low = Math.min(...st.mins), late = (w.late || 0) - (st.late || 0);
+    st.mins = []; st.late = w.late;
+    const extra = low - Math.ceil(this.lead * this.fps);
+    if (late > 0 && low === 0) this.t0 -= 1000 / this.fps;          // ran dry: lateness of its own (a slow decode) needs no more
+    else if (extra > 0) this.t0 += extra * 1000 / this.fps;          // never below this all the while: all of it can go
   }
 
   end(reason) {
@@ -203,6 +226,64 @@ function setToken(unitId, token) {
   save();
 }
 
+// A sound on the Times Gate's buzzer (custom firmware): notes "hz:ms" or "hz-to:ms" (a glide), separated
+// by spaces, "0:ms" a rest; it cuts off whatever is playing. One request at a time per unit: a sound
+// asked for meanwhile waits, and a newer one replaces it (a game's latest sound is the one that matters).
+const beeps = new Map();       // ip -> { busy, next }
+function beep(unitId, notes, volume = 50) {
+  const u = unitOf(unitId);
+  if (!u.ip || !conf.tokens[u.ip]) return false;
+  const v = Math.max(0, Math.min(100, Math.round(Number(volume) || 0)));
+  if (!v || !notes) return false;
+  const b = beeps.get(u.ip) || { busy: false, next: null };
+  beeps.set(u.ip, b);
+  b.next = { notes: String(notes).slice(0, 1024), v };
+  const go = () => {
+    if (b.busy || !b.next) return;
+    const { notes, v } = b.next; b.next = null; b.busy = true;
+    fetch(`http://${u.ip}/api/beep?v=${v}`, { method: 'POST', body: notes, headers: { 'X-Token': conf.tokens[u.ip], 'Content-Type': 'text/plain' },
+      signal: AbortSignal.timeout(1500) }).then(r => r.arrayBuffer()).catch(() => { }).finally(() => { b.busy = false; go(); });
+  };
+  go();
+  return true;
+}
+
+// The Times Gate's RGB lights (custom firmware): 45 on one chain, the left side 0–19, the back 20–24
+// and the right side 25–44. parts: [[from, to, 'RRGGBB'], …] paints LEDs from..to-1; null hands them
+// back to the device's own light effects. The device holds what's painted for two minutes, so it's
+// sent again each minute. As with beep(), one request at a time per unit, the newest state winning,
+// and only the parts that changed are sent.
+const lights = new Map();      // ip -> { busy, want, sent: Map(range -> colour), at }
+function leds(unitId, parts, brightness = 160) {
+  const u = unitOf(unitId);
+  if (!u.ip || !conf.tokens[u.ip]) return false;
+  const L = lights.get(u.ip) || { busy: false, want: null, sent: new Map(), at: 0 };
+  lights.set(u.ip, L);
+  L.want = parts ? { parts: parts.map(([f, t, c]) => [f | 0, t | 0, String(c).replace(/[^0-9a-f]/gi, '').slice(0, 6).padStart(6, '0')]),
+    b: Math.max(0, Math.min(255, brightness | 0)) } : { auto: true };
+  const send = async () => {
+    if (L.busy || !L.want) return;
+    const w = L.want; L.want = null; L.busy = true;
+    const post = q => fetch(`http://${u.ip}/api/leds?${q}`, { method: 'POST', headers: { 'X-Token': conf.tokens[u.ip] },
+      signal: AbortSignal.timeout(1500) }).then(r => r.arrayBuffer());
+    try {
+      if (w.auto) { await post('mode=auto'); L.sent.clear(); }
+      else {
+        const stale = Date.now() - L.at > 60000;
+        for (const [f, t, c] of w.parts) {
+          const k = f + '-' + t;
+          if (!stale && L.sent.get(k) === c + w.b) continue;
+          await post(`mode=range&from=${f}&to=${t}&c=${c}&b=${w.b}`);
+          L.sent.set(k, c + w.b);
+        }
+        if (stale) L.at = Date.now();
+      }
+    } catch { L.sent.clear(); } finally { L.busy = false; send(); }
+  };
+  send();
+  return true;
+}
+
 // The wall the screens are windows in: `gap` pixels between screens (data/stream.json "gap", as the
 // videos are made: 40), so a canvas of `width` drawn as one scene looks continuous across the screens.
 function wall() {
@@ -210,4 +291,4 @@ function wall() {
   return { gap, width: 640 + 4 * gap };
 }
 
-module.exports = { init: e => { engine = e; }, start, stop, status, hasToken, setToken, wall };
+module.exports = { init: e => { engine = e; }, start, stop, status, hasToken, setToken, wall, beep, leds };
