@@ -53,7 +53,8 @@ function spArtColours(img) {
 // "Song - Remastered 2011" / "Album (2011 Remaster)" → just the name, to save space on the screens.
 const spClean = s => (s || '').replace(/\s+-\s+[^-]*remaster[^-]*$/i, '').replace(/\s*[([][^)\]]*remaster[^)\]]*[)\]]/ig, '').trim() || s;
 
-// d: the server's /api/spotify/now reply; art: spArtColours(image) or null.
+// d: the server's /api/spotify/now reply (or the like, with source: the name for the top right of screen 3);
+// art: spArtColours(image) or null.
 // Returns [{ key, jobs }] for screen 1, screens 2–3, screen 4 and screen 5.
 function renderSpotify(d, art) {
   const it = d && d.item && { ...d.item, name: spClean(d.item.name), album: spClean(d.item.album) };
@@ -65,7 +66,12 @@ function renderSpotify(d, art) {
   {
     const [c, g] = spCanvas(128, bg);
     if (art) g.drawImage(art.img, 0, 0, 128, 128);
-    else { g.fillStyle = '#1ed760'; g.font = SP_FONT(72, 400); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('♪', 64, 66); }
+    else {           // a music note, drawn (not every font on the controller has ♪)
+      g.fillStyle = '#1ed760';
+      g.beginPath(); g.ellipse(52, 86, 15, 11, -0.35, 0, Math.PI * 2); g.fill();
+      g.fillRect(61, 30, 6, 56);
+      g.beginPath(); g.moveTo(61, 30); g.quadraticCurveTo(84, 38, 88, 58); g.quadraticCurveTo(78, 46, 67, 46); g.closePath(); g.fill();
+    }
     parts.push({ key: 'art:' + (it ? it.art : 'none'), jobs: [{ screen: 0, frames: [c] }] });
   }
   // Screens 2–3: the song title, across both.
@@ -73,15 +79,20 @@ function renderSpotify(d, art) {
     const [c, g] = spCanvas(256, bg);
     g.font = SP_FONT(11, 700); g.fillStyle = accent; g.textBaseline = 'middle';
     g.fillText(!it ? 'SPOTIFY' : d.playing ? 'NOW PLAYING' : 'PAUSED', 10, 14);
+    // Where it's from, at the top right over screen 3: Spotify, or a name given as d.source (the Radio
+    // plugin's station; null for none).
+    const src = d.source !== undefined ? d.source : it ? 'Spotify' : null;
+    if (src) { g.textAlign = 'right'; g.fillText(src.toUpperCase(), 246, 14); g.textAlign = 'left'; }
     spText(g, it ? it.name : 'Nothing playing', 10, 26, 236, 96, 3, 40, 14, '#ffffff');
-    parts.push({ key: 'song:' + (it ? it.name + (art ? art.accent : '') : '') + d.playing, jobs: [{ screen: 1, frames: [c], x: 0 }, { screen: 2, frames: [c], x: 128 }] });
+    parts.push({ key: 'song:' + (it ? it.name + (art ? art.accent : '') : '') + d.playing + (src || ''), jobs: [{ screen: 1, frames: [c], x: 0 }, { screen: 2, frames: [c], x: 128 }] });
   }
   // Screen 4: the artist.
   {
     const [c, g] = spCanvas(128, bg);
     if (it && it.artist) {
       g.font = SP_FONT(11, 700); g.fillStyle = accent; g.textBaseline = 'middle';
-      g.fillText(it.type === 'episode' ? 'SHOW' : 'ARTIST', 8, 14);
+      const label = it.artistLabel ?? (it.type === 'episode' ? 'SHOW' : 'ARTIST');   // ('' for none: the radio between songs)
+      if (label) g.fillText(label, 8, 14);
       spText(g, it.artist, 8, 26, 112, 96, 3, 28, 11, '#ffffff');
     }
     parts.push({ key: 'artist:' + (it ? it.artist + bg : ''), jobs: [{ screen: 3, frames: [c] }] });
@@ -101,4 +112,4 @@ function renderSpotify(d, art) {
   return parts;
 }
 
-if (typeof module === 'object') module.exports = { renderSpotify, spArtColours };
+if (typeof module === 'object') module.exports = { renderSpotify, spArtColours, spCanvas, spText, SP_FONT };

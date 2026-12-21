@@ -12,7 +12,9 @@ It shows:
 - **Vinyl**, while it's listening: the record's cover (from your Discogs collection when it matches),
   the side and track, and a progress bar when the track's length is known (a side chosen from Discogs,
   or a track Vinyl has learned). Between tracks, or before anything is recognised, it says what Vinyl is doing.
-- A paused Spotify song, when Vinyl isn't listening.
+- **Radio**, while it's switched on: the station's song with its cover, album and year (and a progress
+  bar from the second song on, once its start has been seen), or the station's name between songs.
+- A paused Spotify song, when Vinyl isn't listening and the radio is off.
 - Otherwise a large clock.
 
 With nothing playing, the screen dims after 2 minutes and stays a clock. Music starting, or a

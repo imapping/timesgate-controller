@@ -1,5 +1,5 @@
-// Now Playing: one answer to "what's playing?" for the full-screen page (public/now.html), from Spotify
-// and Vinyl. It draws nothing on the Times Gate.
+// Now Playing: one answer to "what's playing?" for the full-screen page (public/now.html), from Spotify,
+// Vinyl and Radio. It draws nothing on the Times Gate.
 module.exports = tg => {
   const get = path => fetch(`http://127.0.0.1:${tg.port}/api/${path}`, { signal: AbortSignal.timeout(4000) })
     .then(r => (r.ok ? r.json() : null)).catch(() => null);
@@ -14,9 +14,10 @@ module.exports = tg => {
     try { return tg.listening.query('SELECT 1 FROM favourites WHERE title = ? AND artist = ?', [title, artist]).length > 0; } catch { return false; }
   };
 
-  // Spotify while it plays; otherwise the record Vinyl is listening to; otherwise a paused Spotify song.
+  // Spotify while it plays; otherwise the record Vinyl is listening to; otherwise the radio station (while
+  // switched on); otherwise a paused Spotify song.
   async function now() {
-    const [sp, vn] = await Promise.all([get('spotify/now'), get('vinyl/now')]);
+    const [sp, vn, rd] = await Promise.all([get('spotify/now'), get('vinyl/now'), get('radio/now')]);
     const base = { at: Date.now(), vinyl: !!vn, listening: !!vn?.active };
     const spotify = it => ({ ...base, source: 'spotify', playing: !!sp.playing, title: it.name, artist: it.artist, album: it.album,
       year: it.year, art: it.artLarge || bigArt(it.art), progressMs: it.progress ?? null, durationMs: it.duration || null });
@@ -28,6 +29,10 @@ module.exports = tg => {
       if (t) Object.assign(out, { playing: vn.phase === 'playing' || vn.phase === 'identifying', title: t.title, artist: t.artist,
         album: t.album, year: t.year, where: t.where, art: bigArt(t.art),
         progressMs: t.startedAt ? Date.now() - t.startedAt : null, durationMs: t.lengthMs });
+    } else if (rd?.on) {
+      out = { ...base, source: 'radio', station: rd.station, playing: true, between: !rd.playing, status: rd.playing ? '' : 'Between songs' };
+      if (rd.playing) Object.assign(out, { title: rd.title, artist: rd.artist, album: rd.album, year: rd.year, art: bigArt(rd.art),
+        progressMs: rd.progressMs, durationMs: rd.durationMs });
     } else if (sp?.item) out = spotify(sp.item);
     else out = { ...base, source: null };
     out.fav = isFav(out.title, out.artist);

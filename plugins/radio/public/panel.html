@@ -1,0 +1,33 @@
+<div class="row">
+  <button id="rdOn" class="primary">I'm listening</button>
+  <select id="rdStation" aria-label="Station"></select>
+  <label>Switch off after <select id="rdOff"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3">3 hours</option><option value="4">4 hours</option><option value="6">6 hours</option><option value="8">8 hours</option><option value="12">12 hours</option><option value="0">never</option></select></label>
+  <label title="Players run behind the live stream: hold the song back this long so it changes when you hear it">Delay <select id="rdDelay"></select></label>
+</div>
+<div id="rdNow" style="display:flex;gap:10px;align-items:center;margin:6px 0">
+  <img id="rdArt" alt="" style="width:64px;height:64px;border-radius:4px;object-fit:cover;background:#111" hidden>
+  <div><div id="rdTitle" style="font-weight:600"></div><div id="rdInfo" class="hint" style="margin:0"></div></div>
+</div>
+
+<details style="border-top:1px solid var(--line);margin-top:10px">
+  <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);padding:10px 0 4px">Stations</summary>
+  <div id="rdList"></div>
+  <div class="row">
+    <input type="text" id="rdName" placeholder="Name, e.g. The Sound" style="width:160px" aria-label="Station name">
+    <input type="text" id="rdUrl" placeholder="Stream address (…/playlist.m3u8)" style="flex:1;min-width:220px" spellcheck="false" aria-label="Stream address">
+    <input type="text" id="rdLogo" placeholder="Logo address (optional)" style="flex:1;min-width:200px" spellcheck="false" aria-label="Logo address">
+    <button id="rdAdd">Add</button>
+  </div>
+  <p class="hint">The address of the station's HLS stream (it ends in <code>.m3u8</code>). It works with stations that label
+    their stream with the song, as "Artist - Title"; others show only the station. The logo (a PNG, JPEG or SVG address, from
+    the station's website) shows on the first screen when there's no cover. Changing the list works from the computer
+    running the controller, or one it trusts.</p>
+</details>
+
+<div data-tg-controls></div>
+<p class="hint">Reads what the station is playing from its stream's playlist every 5 seconds (no audio is fetched), and looks up
+  the cover and album. It can't tell whether you're listening, so switch it on while you are (a button on the box can use
+  <code>radio.toggle</code>); it switches itself off after the time set. Songs go in the listening log after 30 seconds, and
+  show on Now Playing when Spotify isn't playing and Vinyl isn't listening. Players run behind the live stream, so a song is
+  held back by the <b>Delay</b> before it shows: if the Times Gate changes before you hear the new song, make it longer;
+  if after, shorter.</p>

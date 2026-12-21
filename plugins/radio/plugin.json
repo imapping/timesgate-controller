@@ -1,0 +1,10 @@
+{
+  "id": "radio",
+  "name": "Radio",
+  "version": "1.0.0",
+  "description": "What an internet radio station is playing (such as The Sound), read from its stream's playlist: the song, artist and cover on the Times Gate and Now Playing, and in the listening log.",
+  "author": "TimesGate",
+  "order": 21,
+  "panel": "panel.html",
+  "scripts": ["render.js", "panel.js"]
+}

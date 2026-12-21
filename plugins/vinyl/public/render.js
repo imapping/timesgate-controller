@@ -83,6 +83,9 @@ function renderVinyl(t, art, status) {
     const [c, g] = vnCanvas(256, bg);
     g.font = VN_FONT(11, 700); g.fillStyle = accent; g.textBaseline = 'middle';
     g.fillText(t ? 'ON THE TURNTABLE' : 'VINYL', 10, 14);
+    // Where it's from, at the top right over screen 3, as Spotify and Radio show theirs (the side and
+    // track are on screen 5).
+    if (t) { g.textAlign = 'right'; g.fillText('VINYL', 246, 14); g.textAlign = 'left'; }
     vnText(g, t ? t.title : (status || 'Listening…'), 10, 26, 236, 96, 3, t ? 40 : 24, 14, t ? '#ffffff' : '#c8c8cc');
     parts.push({ key: 'title:' + id + (t ? '' : status) + bg, jobs: [{ screen: 1, frames: [c], x: 0 }, { screen: 2, frames: [c], x: 128 }] });
   }

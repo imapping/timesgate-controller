@@ -148,15 +148,15 @@
     if (idle) { setArt(null); return; }
 
     const known = !!d.title;
-    const src = d.source === 'spotify' ? (d.playing ? 'Spotify' : 'Spotify · paused') : ['Vinyl', d.where].filter(Boolean).join(' · ');
+    const src = d.source === 'spotify' ? (d.playing ? 'Spotify' : 'Spotify · paused') : d.source === 'radio' ? d.station || 'Radio' : ['Vinyl', d.where].filter(Boolean).join(' · ');
     $('src').textContent = src;
-    const title = known ? d.title : 'Listening…';
+    const title = known ? d.title : d.source === 'radio' ? d.station || 'Radio' : 'Listening…';
     $('title').textContent = title;
     $('title').className = 'title' + (title.length > 60 ? ' longer' : title.length > 32 ? ' long' : '');
     $('artist').textContent = d.artist || '';
     $('album').textContent = [d.album, d.year].filter(Boolean).join(' · ');
     // Vinyl's own words while it's working something out (between tracks, not recognised…).
-    const status = d.source === 'vinyl' && (!known || d.between) && !/^Listening/.test(d.status || '') ? d.status || '' : '';
+    const status = (d.source === 'vinyl' && (!known || d.between) && !/^Listening/.test(d.status || '')) || (d.source === 'radio' && !known) ? d.status || '' : '';
     $('status').textContent = status; show($('status'), !!status);
     setArt(known ? d.art : null);
 

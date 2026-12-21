@@ -42,7 +42,7 @@ Web controller for a Divoom Times Gate (five 128×128 screens), running as a Nod
 - `public/`: the page. `index.html` holds the core controls; `plugins.js` holds the `TG` page API
   and the plugin loader; `nav.js` is the header's Sections menu (built from each card's first `<h2>`,
   other `<h2>`s as sub-entries; cards get `sec-<title>` ids, plugin cards keep `plugin-<id>`).
-- `plugins/<id>/`: features as plugins (claude, spotify, vinyl, nowplaying, weather, visualizer, github, reports, mowing, mlb, servers, printer, videos,
+- `plugins/<id>/`: features as plugins (claude, spotify, vinyl, radio, nowplaying, weather, visualizer, github, reports, mowing, mlb, servers, printer, videos,
   hello-live, banner-live, effects-live, news, stocks, stocks-live, nvr, photos, breach).
 - `data/`: plugin settings and secrets. Never serve these. `data/trusted.json` lists other computers
   treated as local (allowed to change setup and tokens), for a Pi with no screen.
