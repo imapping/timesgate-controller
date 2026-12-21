@@ -75,7 +75,12 @@ module.exports = tg => {
     const json = url => get(url, true).catch(() => null);
     const f = (await json(`http://127.0.0.1:${tg.port}/api/spotify/search?` + new URLSearchParams({ title: t.title, artist: t.artist })))?.found;
     if (f) Object.assign(t, { art: f.art, spotify: f.url, isrc: f.isrc, duration: f.duration });
-    const it = (await json('https://itunes.apple.com/search?' + new URLSearchParams({ media: 'music', entity: 'song', limit: '1', term: `${t.artist} ${t.title}` })))?.results?.[0];
+    // Apple's best result by that artist (its search is loose too).
+    const plain = n => String(n || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/&/g, ' and ').replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, '');
+    const want = plain(t.artist.split(/,|&| feat\.? | ft\.? /i)[0]);
+    const results = (await json('https://itunes.apple.com/search?' + new URLSearchParams({ media: 'music', entity: 'song', limit: '10', term: `${t.artist} ${t.title}` })))?.results || [];
+    const it = results.find(r => { const n = plain(r.artistName); return n && (n === want || n.includes(want) || want.includes(n)); });
     if (it) {
       t.album = it.collectionName || null;
       t.year = (it.releaseDate || '').slice(0, 4) || null;

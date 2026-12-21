@@ -5,6 +5,18 @@ const { renderSpotify, spArtColours } = require('./public/render.js');
 
 const SCOPE = 'user-read-currently-playing user-read-playback-state';
 
+// For matching names: lower case, no accents, no "the", no brackets or "- Remastered" parts, letters and digits only.
+function plainName(t) {
+  return String(t || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/\s+-\s+.*$|\s*[([].*?[)\]]/g, '').replace(/&/g, ' and ').replace(/^the\s+/, '').replace(/[^a-z0-9]+/g, '');
+}
+// The best of Spotify's results for a title and artist: the artist must match; a matching title wins.
+function pickTrack(items, title, artist) {
+  const a = plainName(artist), t = plainName(title);
+  const byArtist = a ? items.filter(it => (it.artists || []).some(x => { const n = plainName(x.name); return n && (n === a || n.includes(a) || a.includes(n)); })) : items;
+  return byArtist.find(it => plainName(it.name) === t) || byArtist.find(it => plainName(it.name).startsWith(t)) || (a ? byArtist[0] : items[0]) || null;
+}
+
 module.exports = tg => {
   const redirect = () => `http://127.0.0.1:${tg.port}/api/spotify/callback`;
   let pending = null;                 // { state, verifier } while a login is in progress
@@ -120,10 +132,13 @@ module.exports = tg => {
         if (!ctx.local) throw Object.assign(new Error('Only from the computer running the controller, or one it trusts.'), { status: 403 });
         const title = (ctx.query.get('title') || '').replace(/"/g, ''), artist = (ctx.query.get('artist') || '').replace(/"/g, '');
         if (!sp().refreshToken || !title) return { found: null };
-        const q = `track:${title}` + (artist ? ` artist:${artist.split(/,|&| feat\.? /i)[0].trim()}` : '');
-        const r = await apiGet('https://api.spotify.com/v1/search?type=track&limit=1&q=' + encodeURIComponent(q));
+        const main = artist.split(/,|&| feat\.? | ft\.? /i)[0].trim();
+        const q = `track:${title}` + (main ? ` artist:${main}` : '');
+        const r = await apiGet('https://api.spotify.com/v1/search?type=track&limit=10&q=' + encodeURIComponent(q));
         if (!r.ok) return { found: null };
-        const it = (await r.json()).tracks?.items?.[0];
+        // Spotify's search is loose ("artist:The Who" also finds "Who Took The Merry Out Of Christmas"):
+        // take a result by that artist, with that title if there is one; none by that artist, nothing.
+        const it = pickTrack((await r.json()).tracks?.items || [], title, main);
         if (!it) return { found: null };
         const imgs = it.album?.images || [];
         return { found: { url: it.external_urls?.spotify || null, isrc: it.external_ids?.isrc || null, duration: it.duration_ms,
