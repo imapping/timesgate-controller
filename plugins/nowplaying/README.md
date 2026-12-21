@@ -5,7 +5,8 @@ tablet, an old phone or a TV. It draws nothing on the Times Gate.
 
 Open `http://<controller>:8080/plugins/nowplaying/now.html` (add `?kiosk` on a touch screen to hide
 the mouse pointer). For a screen plugged into the Pi, `scripts/install-kiosk.sh` shows it full-screen
-from boot, with no desktop needed (see "A screen on the Pi" in the main README).
+from boot, with no desktop needed (see "A screen on the Pi" in the main README). The page reloads itself
+when it's updated on the controller, so a screen left on for weeks picks up changes.
 
 It shows:
 - **Spotify**, while a song plays: its cover (640 px), title, artist, album and year, and a progress bar.

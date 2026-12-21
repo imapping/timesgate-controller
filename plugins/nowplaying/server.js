@@ -14,6 +14,10 @@ module.exports = tg => {
     try { return tg.listening.query('SELECT 1 FROM favourites WHERE title = ? AND artist = ?', [title, artist]).length > 0; } catch { return false; }
   };
 
+  // The page's version (when now.html last changed): a kiosk left open for weeks reloads itself when it changes.
+  const fs = require('fs'), path = require('path');
+  const pageRev = () => { try { return Math.round(fs.statSync(path.join(__dirname, 'public', 'now.html')).mtimeMs); } catch { return 0; } };
+
   // Spotify while it plays; otherwise the record Vinyl is listening to; otherwise the radio station (while
   // switched on); otherwise a paused Spotify song.
   async function now() {
@@ -36,6 +40,7 @@ module.exports = tg => {
     } else if (sp?.item) out = spotify(sp.item);
     else out = { ...base, source: null };
     out.fav = isFav(out.title, out.artist);
+    out.page = pageRev();
     return out;
   }
 
