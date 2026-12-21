@@ -24,7 +24,7 @@ Vinyl does.
 ## Using it
 
 It can't tell whether you're listening (the radio plays on another device), so switch it on with
-**I'm listening** while you are, or from a button on the box (`radio.toggle`). It switches itself off
+**I'm listening** while you are, or from a button on the box ("Radio: on / off", `radio.toggle`, which also shows the radio on that Times Gate when it switches on). It switches itself off
 after the time set (4 hours to start), so it doesn't fill the listening log when you've forgotten.
 
 - **Now Playing** shows the radio when Spotify isn't playing and Vinyl isn't listening.

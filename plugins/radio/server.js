@@ -55,8 +55,13 @@ module.exports = tg => {
     const l = tags[tags.length - 1];
     if (!l) return null;
     const m = /title="([^"]*)"/.exec(l);
-    return (m ? m[1] : l.replace(/^#EXTINF:[^,]*,?/, '')).trim();
+    return unescape(m ? m[1] : l.replace(/^#EXTINF:[^,]*,?/, '')).trim();
   }
+  // The stream's titles are HTML-escaped ("Johnny &amp; Mary").
+  const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+  const unescape = t => t.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (all, e) =>
+    e[0] === '#' ? String.fromCodePoint(parseInt(e[1] === 'x' || e[1] === 'X' ? e.slice(2) : e.slice(1), e[1] === 'x' || e[1] === 'X' ? 16 : 10) || 63)
+      : NAMED[e.toLowerCase()] ?? all);
   // "Artist - Title" is a song; anything else (the station's name, a show, an ad break, a web address or
   // other tags the stream puts there between songs) isn't.
   function parse(raw, st) {
@@ -264,7 +269,12 @@ module.exports = tg => {
       },
     },
     actions: {
-      toggle: { label: 'listening on / off', run: () => setOn(!s.on) },
+      // For a button: switching on also shows the radio on that Times Gate (kept updated); off leaves
+      // it showing "Radio off" with the logo.
+      toggle: { label: 'on / off (shows it when on)', run: args => {
+        setOn(!s.on);
+        if (s.on && !tg.isLive(args?.unit)) tg.setLive(true, args?.unit);
+      } },
     },
   };
 };
