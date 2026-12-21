@@ -1,8 +1,8 @@
 {
   "id": "printer",
   "name": "3D printer",
-  "version": "1.1.0",
-  "description": "A Bambu Lab printer's progress, read straight from the printer on your network: percent done, time left, the layer, temperatures and the filament in use, and its camera live. Lights up the edge when a print finishes or fails.",
+  "version": "1.2.0",
+  "description": "A Bambu Lab printer's progress, read straight from the printer on your network: percent done, time left, the layer, temperatures and the filament in use, its camera live, and timelapses of prints. Lights up the edge when a print finishes or fails.",
   "author": "TimesGate",
   "order": 52,
   "panel": "panel.html",

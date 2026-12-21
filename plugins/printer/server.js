@@ -7,7 +7,9 @@
 const crypto = require('crypto');
 const path = require('path');
 const { connect } = require('./mqtt.js');
+const fs = require('fs');
 const { camera } = require('./camera.js');
+const { timelapses } = require('./timelapse.js');
 const { prParts, PR_SPEED } = require('./public/render.js');
 
 const PUSHALL_MS = 10 * 60 * 1000;   // a full report now and then (Bambu asks that it isn't more often than every 5 minutes)
@@ -121,6 +123,7 @@ module.exports = tg => {
   // A report arrived: notice a print starting, finishing or failing, and redraw if something shown changed.
   function changed() {
     const v = view();
+    tl.check(v);           // (reports start arriving after tl is made)
     if (lastState && lastState !== v.state) {
       const busy = x => x === 'printing' || x === 'preparing';
       if (v.state === 'finished' && busy(lastState)) { finishedAt = Date.now(); alert(`Print finished: ${v.job || 'your print'}`); }
@@ -162,6 +165,19 @@ module.exports = tg => {
     playing: !!tg.stream.playing(unit),
   });
 
+  // Timelapses of prints (timelapse.js), in data/printer/timelapse/.
+  const tl = timelapses({
+    dir: path.resolve(tg.dir, '..', '..', 'data', 'printer', 'timelapse'), cam, s,
+    log: (...a) => tg.log(...a), save: () => tg.save(), update: () => tg.update(),
+  });
+  tg.every(3600 * 1000, () => tl.prune());
+  tg.after(5000, () => tl.prune());
+  const tlOf = id => {
+    const m = tl.validId(id) && tl.metaOf(id);
+    if (!m) throw Object.assign(new Error('No such timelapse'), { status: 404 });
+    return m;
+  };
+
   // The camera on a Times Gate: a band of it across screens 1-4 (or all five) and the progress on screen 5.
   const views = new Map();    // unit -> its letting go of the camera
   function watch(unit) {
@@ -191,7 +207,7 @@ module.exports = tg => {
 
   const localOnly = ctx => { if (!ctx.local) throw Object.assign(new Error('Set up the printer from the computer running the controller, or one it trusts.'), { status: 403 }); };
   const state = unit => ({ host: s.host, serial: s.serial, hasCode: !!s.code, rainbow: s.rainbow, autoShow: s.autoShow, connected, ...view(),
-    camera: camState(unit), crop: s.crop, camFive: s.camFive, autoCamera: s.autoCamera });
+    camera: camState(unit), crop: s.crop, camFive: s.camFive, autoCamera: s.autoCamera, timelapse: tl.status() });
 
   return {
     render: () => {
@@ -199,7 +215,7 @@ module.exports = tg => {
       return { speed: PR_SPEED, parts: prParts(view()) };
     },
     state,
-    stop: () => { stop(); cam.stop(); },
+    stop: () => { stop(); tl.stop(); cam.stop(); },
     routes: {
       // The camera live, as an MJPEG stream (an <img> plays it): a picture about once a second.
       'GET /camera': ({ req, res }) => {
@@ -216,6 +232,35 @@ module.exports = tg => {
         tg.update();
         req.on('close', () => { cam.listeners.delete(part); letGo(); tg.update(); });
       },
+      // Timelapses: the list; one as an MP4 (with byte ranges, so a <video> can seek; ?download=1 saves it);
+      // its cover picture; deleting one; the options { on, every, keepDays }.
+      'GET /timelapses': () => ({ list: tl.list(), ...tl.status() }),
+      'GET /timelapse': ({ query, req, res }) => {
+        const m = tlOf(query.get('id')), f = tl.file(m.id, '.mp4');
+        let size;
+        try { size = fs.statSync(f).size; } catch { throw Object.assign(new Error('This timelapse isn\'t ready yet'), { status: 404 }); }
+        const head = { 'Content-Type': 'video/mp4', 'Accept-Ranges': 'bytes', 'Cache-Control': 'max-age=86400' };
+        if (query.get('download')) head['Content-Disposition'] = `attachment; filename="timelapse-${m.id}.mp4"`;
+        const r = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+        if (r && !query.get('download')) {
+          const a = r[1] === '' ? Math.max(0, size - Number(r[2])) : Number(r[1]);
+          const b = r[1] !== '' && r[2] !== '' ? Math.min(size - 1, Number(r[2])) : size - 1;
+          if (a > b || a >= size) { res.writeHead(416, { 'Content-Range': `bytes */${size}` }); return res.end(); }
+          res.writeHead(206, { ...head, 'Content-Range': `bytes ${a}-${b}/${size}`, 'Content-Length': b - a + 1 });
+          return fs.createReadStream(f, { start: a, end: b }).pipe(res);
+        }
+        res.writeHead(200, { ...head, 'Content-Length': size });
+        fs.createReadStream(f).pipe(res);
+      },
+      'GET /timelapse-cover': ({ query, res }) => {
+        const m = tlOf(query.get('id'));
+        let buf = tl.status().recording?.id === m.id ? cam.frame : null;    // still recording: the camera now
+        if (!buf) try { buf = fs.readFileSync(tl.file(m.id, '.jpg')); } catch { throw Object.assign(new Error('No cover picture'), { status: 404 }); }
+        res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=3600', 'Content-Length': buf.length });
+        res.end(buf);
+      },
+      'POST /timelapse-delete': ctx => { localOnly(ctx); tl.remove(String(ctx.body?.id || '')); tg.update(); return { list: tl.list() }; },
+      'POST /timelapse-options': ({ body, unit }) => { tl.options(body || {}); tg.update(); return state(unit); },
       'POST /watch': ({ unit }) => { watch(unit); return state(unit); },
       'POST /unwatch': ({ unit }) => { tg.stream.stop(unit); return state(unit); },
       'GET /view': () => view(),

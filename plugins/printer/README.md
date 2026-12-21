@@ -32,6 +32,19 @@ code). Only its key frames are decoded, about one a second, which costs a Pi abo
 Tested on a P2S; X1 and H2 printers use the same stream. P1 and A1 printers use a different camera
 feed (port 6000), which this doesn't read.
 
+## Timelapses
+
+With **Record a timelapse of each print** ticked (in the card's **Timelapses** section), the camera is
+read for the whole of each print and a picture kept every 2, 5, 10, 30 or 60 seconds (paused time is
+left out). When the print finishes, fails or is stopped, the pictures become an MP4 at 30 pictures a
+second: with one every 10 seconds, an hour of printing is a 12 second video. Each one is listed with
+its last picture, and can be played, downloaded or deleted (deleting from the computer running the
+controller or a trusted one). They're deleted by themselves after 1 to 90 days, or kept until deleted.
+
+They're saved in `data/printer/timelapse/` (the pictures as `.mjpeg` while recording, then `.mp4`,
+`.jpg` for the cover and `.json` for the details). A recording carries on if the controller restarts
+during the print. Needs the same as the camera: LAN Only Liveview and ffmpeg.
+
 ## Setting it up
 
 From the printer's screen:
