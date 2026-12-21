@@ -8,6 +8,7 @@
 // Pixel effects are worked out at half size and smoothed up, which looks the same and costs a quarter.
 
 const effectsLive = (() => {
+  const ARCADE = typeof arcadeGames !== 'undefined' ? arcadeGames : require('./arcade.js');
   const TAU = Math.PI * 2;
   const frac = v => v - Math.floor(v);
   function hsv(h, s, v) {
@@ -27,6 +28,12 @@ const effectsLive = (() => {
   }
 
   const EFFECTS = {
+    // Five little games playing themselves (public/arcade.js): always at 64 x 64 a screen, with scan lines.
+    arcade: {
+      name: '🕹️ Arcade', period: 1, scale: 2,
+      draw(c, t, W, S, f, G) { ARCADE.draw(c, t, G); },
+      post(ctx, w) { ctx.fillStyle = 'rgba(0,0,0,0.3)'; for (let y = 1; y < 128; y += 2) ctx.fillRect(0, y, w, 1); },
+    },
     plasma: {
       name: '🌈 Plasma', period: 6,
       pixel(x, y, t, W, S) {
@@ -212,7 +219,7 @@ const effectsLive = (() => {
   function draw(ctx, id, sec, o = {}) {
     const fx = EFFECTS[id] || EFFECTS.plasma, s = sec * (Number(o.speed) || 1);
     const px = [4, 8].includes(Number(o.px)) ? Number(o.px) : 1, full = ctx.canvas.width;
-    const scale = fx.pixel && px === 1 ? 2 : px, W = Math.ceil(full / scale), S = 128 / scale, G = (full - 640) / 4 / scale;
+    const scale = fx.scale || (fx.pixel && px === 1 ? 2 : px), W = Math.ceil(full / scale), S = 128 / scale, G = (full - 640) / 4 / scale;
     const t = s / fx.period, f = Math.floor(s / 0.08);
     const small = canvasOf(W, S), c = small.getContext('2d');
     if (fx.pixel) {
@@ -224,8 +231,9 @@ const effectsLive = (() => {
       c.putImageData(img, 0, 0);
     } else { c.fillStyle = '#000'; c.fillRect(0, 0, W, S); }
     if (fx.draw) { c.save(); fx.draw(c, t, W, S, f, G); c.restore(); }
-    ctx.imageSmoothingEnabled = px === 1;
+    ctx.imageSmoothingEnabled = px === 1 && !fx.scale;
     ctx.drawImage(small, 0, 0, W * scale, 128);
+    if (fx.post) fx.post(ctx, full);
   }
 
   const list = () => Object.entries(EFFECTS).map(([id, fx]) => ({ id, name: fx.name }));
