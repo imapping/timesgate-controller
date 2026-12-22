@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Now Playing</title>
 <!-- Full-screen "what's playing" for a separate display. Add ?kiosk to hide the mouse pointer (a touch screen),
-     ?dim=<minutes> to change when it dims with nothing playing, and ?dark=<minutes> to have it go black too (0: never, the default). -->
+     ?dim=<minutes> to change when it dims with nothing playing, and ?dark=<minutes> to have it go black too (0: never, the default).
+     ?tv is for a still picture taken of the page (a TV showing it as a photo): no buttons, progress bar or corner clock. -->
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -13,6 +14,7 @@
   body { background: #0b0b0d; color: #f4f4f5; font-family: system-ui, "Segoe UI", sans-serif;
     user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   body.kiosk, body.kiosk * { cursor: none !important; }
+  body.tv .actions, body.tv .progress, body.tv .clock { display: none !important; }
 
   /* The cover, blurred, behind everything. Two layers so a new cover fades in over the old one. */
   .bg { position: fixed; inset: -12%; background: center / cover no-repeat; filter: blur(48px) brightness(.38) saturate(1.4);
@@ -115,7 +117,8 @@
 (() => {
   const $ = id => document.getElementById(id);
   const params = new URLSearchParams(location.search);
-  if (params.has('kiosk')) document.body.classList.add('kiosk');
+  if (params.has('kiosk') || params.has('tv')) document.body.classList.add('kiosk');
+  if (params.has('tv')) document.body.classList.add('tv');
 
   let d = null, gotAt = 0, artUrl, bgTop = 'bgA';
   const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };

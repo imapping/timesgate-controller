@@ -35,3 +35,40 @@ The page asks `GET /api/nowplaying/now` every 2 seconds. Vinyl and Spotify each 
 already know, so this uses no AudD/ACRCloud requests and no extra Spotify calls (they're shared, every 3 s).
 
 Needs the Spotify and/or Vinyl plugins. Either one alone works.
+
+## On a TV
+
+The card's **On the TV** part shows this page on a smart TV: the cover, song, artist and album, or a big
+clock while nothing plays. Tested on a Samsung The Frame (2021).
+
+The TV can't keep a web page open for us, so the controller draws the page (`now.html?tv`, which leaves out the
+buttons, progress bar and corner clock) as a 3840×2160 picture with a hidden Chromium, and tells the TV over DLNA
+to show it. The TV fetches it from a small web server of the plugin's own on port 8766 (each picture needs a
+path of its own: a Samsung refuses a new picture whose address differs only after the `?`). A new picture goes when the song changes, and each minute
+while nothing plays (for the clock). Drawing one takes about 10 seconds on a Raspberry Pi.
+
+### Switching it on and off
+
+- **The card:** Show on the TV / Stop on the TV (in Now Playing's card).
+- **The button box:** the actions *Now Playing on the TV*, *off the TV* and *on/off the TV*.
+- **Auto:** with *Put it on the TV when music starts* ticked, it comes on when Spotify, Vinyl or the radio starts playing.
+
+It stops by itself:
+- when the TV is switched to something else with its remote (it doesn't take the screen back; with auto on, it
+  comes back only the next time music starts after a stop),
+- after the set minutes with nothing playing (10 by default; 0 never),
+- when the TV hasn't answered for two minutes (it's off or in standby: it doesn't answer then).
+
+Stopping it from the card or a button also takes the picture off the TV.
+
+Auto can't tell whether someone is watching something on the TV, so it can take over the screen when music
+starts. Leave it off if that would annoy.
+
+### Setup
+
+- Enter the TV's IP address in the card (under *The TV's address*) (from the computer running the controller, or one it trusts). Give the
+  TV a fixed address in the router.
+- The TV must be able to reach the controller on port 8766. On Windows that may need a firewall rule.
+- The first time, the TV asks on screen whether to allow the controller's computer: choose Allow. Until then it
+  refuses every picture ("Action Failed").
+- Chromium (Pi) or Chrome/Edge (Windows) must be installed. The Pi kiosk install already includes Chromium.

@@ -1,3 +1,28 @@
 <p>A full-screen page showing what's playing, for a separate display: a small HDMI screen on the Pi, a tablet or a TV.
   It follows Spotify and Vinyl by itself, and works by touch (★ favourite, identify, start listening).</p>
 <p><a href="/plugins/nowplaying/now.html" target="_blank">Open the Now Playing page</a></p>
+<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:6px">
+<h3 style="font-size:13px;color:var(--muted);margin:4px 0 6px">On the TV</h3>
+<div class="row">
+  <span id="tvNow" style="font-weight:600"></span>
+  <button id="tvToggle" class="primary">Show on the TV</button>
+</div>
+<div id="tvInfo" class="hint" style="margin:-4px 0 8px"></div>
+<div class="row">
+  <label><input type="checkbox" id="tvAuto"> Put it on the TV when music starts</label>
+</div>
+<div class="row">
+  <label>Stop after <input type="number" id="tvOffAfter" min="0" max="240" style="width:60px"> minutes with nothing playing (0: never)</label>
+</div>
+<details id="tvSetup">
+  <summary style="cursor:pointer;font-size:13px;color:var(--muted);padding:4px 0">The TV's address</summary>
+  <div class="row">
+    <label>TV's IP address <input id="tvIp" placeholder="192.168.1.50" style="width:140px"></label>
+    <button id="tvSave">Save</button>
+  </div>
+  <p class="hint">The TV shows <a href="/plugins/nowplaying/now.html?tv" target="_blank">this page</a> as a photo, sent over
+    DLNA (tested on a Samsung The Frame). The TV has to be on. It stops by itself if the TV is switched to something
+    else, and doesn't take the screen back until you switch it on again (or, with the box ticked, music next starts).
+    Needs Chromium on the computer running the controller, to draw the picture.</p>
+</details>
+</div>

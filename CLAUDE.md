@@ -25,6 +25,8 @@ Web controller for a Divoom Times Gate (five 128×128 screens), running as a Nod
   `data/listening.db` via better-sqlite3 (pinned to 12.11.1, the last to support the Pi's Node 20).
   Plugins use `tg.listening.add/query/annotate/favourite`. `POST /api/listening/note` saves the user's marks and comment on a play
   (the page's `TG.editNote`); `POST /api/listening/favourite` stars a song (`TG.favButton`).
+- `plugins/nowplaying/tv.js`: puts the Now Playing page on a smart TV: Chromium draws it as a 4K picture, sent over DLNA
+  (served on port 8766, a path per picture). The TV must allow the computer once (else UPnP 501).
 - `plugins/vinyl/discogs.js`: the user's Discogs record collection, saved in `data/vinyl-discogs.json`. Vinyl uses it to
   give each identified song the album, year, cover and side/track of the record they own.
 - `plugins/vinyl/prints.js`: Vinyl's own recognition. Tracks are fingerprinted as they play (spectrogram peak pairs) and saved in

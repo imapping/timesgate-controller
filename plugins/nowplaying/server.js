@@ -1,5 +1,5 @@
 // Now Playing: one answer to "what's playing?" for the full-screen page (public/now.html), from Spotify,
-// Vinyl and Radio. It draws nothing on the Times Gate.
+// Vinyl and Radio. It draws nothing on the Times Gate. tv.js puts the page on a smart TV.
 module.exports = tg => {
   const get = path => fetch(`http://127.0.0.1:${tg.port}/api/${path}`, { signal: AbortSignal.timeout(4000) })
     .then(r => (r.ok ? r.json() : null)).catch(() => null);
@@ -44,7 +44,11 @@ module.exports = tg => {
     return out;
   }
 
+  const tv = require('./tv.js')(tg);
   return {
-    routes: { 'GET /now': () => now() },
+    state: () => ({ tv: tv.state() }),
+    routes: { 'GET /now': () => now(), ...tv.routes },
+    actions: tv.actions,
+    stop: tv.stop,
   };
 };

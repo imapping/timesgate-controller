@@ -2,8 +2,9 @@
   "id": "nowplaying",
   "name": "Now Playing",
   "version": "1.0.0",
-  "description": "A full-screen page for a separate display (a small HDMI screen on the Pi, a tablet or a TV): the record or Spotify song playing, with large cover art, a progress bar and a favourite button.",
+  "description": "A full-screen page for a separate display (a small HDMI screen on the Pi, a tablet or a TV): the record or Spotify song playing, with large cover art, a progress bar and a favourite button. It can also put it on a smart TV as a picture.",
   "author": "TimesGate",
   "order": 28,
-  "panel": "panel.html"
+  "panel": "panel.html",
+  "scripts": ["panel.js"]
 }
