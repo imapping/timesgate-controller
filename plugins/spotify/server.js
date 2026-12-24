@@ -21,6 +21,8 @@ module.exports = tg => {
   const redirect = () => `http://127.0.0.1:${tg.port}/api/spotify/callback`;
   let pending = null;                 // { state, verifier } while a login is in progress
   let cache = { at: 0, data: null };
+  let limitedUntil = 0;               // Spotify said "too many requests": no lookups until then (its Retry-After)
+  let endChecked = null;              // the song whose end already had its one early lookup
   let lastKey = null;
   const artCache = new Map();         // art URL -> spArtColours(image)
   const sp = () => tg.settings;       // { clientId, accessToken, expiresAt, refreshToken }
@@ -38,8 +40,10 @@ module.exports = tg => {
     tg.save();
   }
 
-  // A Spotify Web API GET with the saved login, refreshing it when needed.
+  // A Spotify Web API GET with the saved login, refreshing it when needed. After a 429 (too many requests)
+  // nothing is sent until Spotify's Retry-After has passed (at least 30 s): asking anyway can make it longer.
   async function apiGet(url) {
+    if (Date.now() < limitedUntil) return new Response(null, { status: 429 });
     const get = async () => {
       if (!sp().accessToken || Date.now() > sp().expiresAt)
         await token({ grant_type: 'refresh_token', refresh_token: sp().refreshToken });
@@ -47,20 +51,26 @@ module.exports = tg => {
     };
     let r = await get();
     if (r.status === 401) { sp().accessToken = null; r = await get(); }
+    if (r.status === 429) {
+      const wait = Math.max(30, Number(r.headers.get('retry-after')) || 0);
+      limitedUntil = Date.now() + wait * 1000;
+      tg.log(`Spotify asked us to wait ${wait} s (too many requests)`);
+    }
     return r;
   }
 
   async function nowPlaying() {
     if (!sp().refreshToken) return { connected: false };
-    // Several tabs polling share one lookup, for 3 s, or less once the song playing should have ended (so the
-    // next song shows straight away: the Now Playing TV wakes then); never more than once a second.
+    // Several tabs polling share one lookup, for 3 s. Once, when the song playing should have ended, it's
+    // asked again sooner (after 1 s), so the next song shows straight away (the Now Playing TV wakes then).
     const c = cache.data?.item, age = Date.now() - cache.at;
-    const ended = cache.data?.playing && c?.duration && c.progress != null && c.progress + age >= c.duration;
+    const ended = cache.data?.playing && c?.duration && c.progress != null && c.progress + age >= c.duration && endChecked !== c.id;
     if (age < (ended ? 1000 : 3000)) return cache.data;
+    if (ended) endChecked = c.id;
     const r = await apiGet('https://api.spotify.com/v1/me/player/currently-playing?additional_types=track,episode');
     let data;
     if (r.status === 204) data = { connected: true, item: null };
-    else if (r.status === 429) return cache.data || { connected: true, item: null };  // rate limited: keep what we had
+    else if (r.status === 429) return { connected: true, item: null, limited: Math.ceil((limitedUntil - Date.now()) / 1000) };
     else if (!r.ok) throw new Error(`Spotify error ${r.status}`);
     else {
       const d = await r.json(), it = d.item;
