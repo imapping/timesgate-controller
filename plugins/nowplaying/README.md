@@ -41,11 +41,23 @@ Needs the Spotify and/or Vinyl plugins. Either one alone works.
 The card's **On the TV** part shows this page on a smart TV: the cover, song, artist and album, or a big
 clock while nothing plays. Tested on a Samsung The Frame (2021).
 
-The TV can't keep a web page open for us, so the controller draws the page (`now.html?tv`, which leaves out the
+The TV can't keep a web page open for us, so the controller draws the page (`now.html?tv=push`, which leaves out the
 buttons, progress bar and corner clock) as a 3840×2160 picture with a hidden Chromium, and tells the TV over DLNA
 to show it. The TV fetches it from a small web server of the plugin's own on port 8766 (each picture needs a
 path of its own: a Samsung refuses a new picture whose address differs only after the `?`). A new picture goes when the song changes, and each minute
-while nothing plays (for the clock). Drawing one takes about 10 seconds on a Raspberry Pi.
+while nothing plays (for the clock).
+
+Keeping it quick on a Raspberry Pi:
+- The Chromium stays open while the TV is on (driven over its DevTools pipe), and the controller hands the
+  page each song (`window.tgShow`), so a picture takes about a second instead of starting a browser each time.
+  The first one after switching on takes several seconds. If the open browser fails, it goes back to a
+  fresh Chromium for each picture (`now.html?tv`) for ten minutes.
+- In that mode the blurred cover behind everything is drawn small on a canvas and stretched: a 4K CSS blur
+  with no graphics chip took about 3 seconds per picture.
+- The TV checks for a new song every 5 seconds, and also just after a Spotify song should end (from its
+  length and position), so a song that plays to the end changes on the TV within a second or two. The Spotify
+  lookup's 3-second cache runs out early then too; it never asks Spotify more than once a second. Skipping
+  a song by hand still waits for the next 5-second check.
 
 ### Switching it on and off
 

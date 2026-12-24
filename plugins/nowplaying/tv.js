@@ -1,14 +1,16 @@
-// Now Playing on a TV: this page (now.html?tv) drawn as a 4K picture by a hidden Chromium
+// Now Playing on a TV: this page (now.html?tv=push) drawn as a 4K picture by a hidden Chromium
 // and sent to a smart TV over DLNA (UPnP AVTransport), which then fetches it from a small web server of this
 // plugin's own (port 8766): each picture needs a path of its own, as a Samsung refuses a new picture at the same
 // path with only a different query.
 // A new picture goes when the song changes, or each minute while nothing plays (the clock). It draws nothing
-// on the Times Gate.
+// on the Times Gate. The Chromium stays open while the TV is on (it's driven over the DevTools protocol on a
+// pipe, and handed each song), as starting one takes seconds on a Pi; if that fails, a one-off Chromium draws
+// each picture instead. A Spotify song also wakes the check when it should end, so the next one goes at once.
 //
 // It stops by itself when the TV has been switched to something else (it never takes the screen back), after
 // a while with nothing playing, or when the TV doesn't answer for two minutes (off or in standby). With
 // "auto" on, it starts when music starts.
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const fs = require('fs'), http = require('http'), os = require('os'), path = require('path');
 const escapeXml = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
 
@@ -98,6 +100,82 @@ module.exports = tg => {
   }
 
   // ---------- drawing ----------
+  // The open Chromium: { child, send(method, params) → Promise, loaded (the page's version) }, or null.
+  let live = null, liveFailed = 0;
+  function openBrowser() {
+    const child = spawn(browser, ['--headless=new', '--hide-scrollbars', '--no-first-run', '--disable-gpu', '--mute-audio',
+      `--user-data-dir=${path.join(work, 'live-profile')}`, '--window-size=1920,1080', '--remote-debugging-pipe', 'about:blank'],
+      { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
+    const waiting = new Map(), listeners = [];
+    let id = 0, buf = '';
+    const b = { child, loaded: null };
+    const failAll = e => { for (const w of waiting.values()) w.reject(e); waiting.clear(); if (live === b) live = null; };
+    child.on('exit', () => failAll(new Error('the browser closed')));
+    child.on('error', e => failAll(e));
+    child.stdio[3].on('error', () => {});
+    child.stdio[4].on('data', chunk => {
+      buf += chunk.toString('utf8');
+      let i;
+      while ((i = buf.indexOf('\0')) >= 0) {
+        const m = JSON.parse(buf.slice(0, i)); buf = buf.slice(i + 1);
+        if (m.id && waiting.has(m.id)) {
+          const w = waiting.get(m.id); waiting.delete(m.id);
+          if (m.error) w.reject(new Error(m.error.message)); else w.resolve(m.result);
+        } else if (m.method) for (const l of [...listeners]) l(m);
+      }
+    });
+    b.send = (method, params = {}, sessionId, ms = 20000) => new Promise((resolve, reject) => {
+      const n = ++id;
+      const t = setTimeout(() => { waiting.delete(n); reject(new Error(method + ' timed out')); }, ms);
+      waiting.set(n, { resolve: v => { clearTimeout(t); resolve(v); }, reject: e => { clearTimeout(t); reject(e); } });
+      child.stdio[3].write(JSON.stringify({ id: n, method, params, ...(sessionId ? { sessionId } : {}) }) + '\0');
+    });
+    b.once = (method, ms) => new Promise((resolve, reject) => {
+      const l = m => { if (m.method === method) { listeners.splice(listeners.indexOf(l), 1); clearTimeout(t); resolve(m); } };
+      const t = setTimeout(() => { listeners.splice(listeners.indexOf(l), 1); reject(new Error(method + ' timed out')); }, ms);
+      listeners.push(l);
+    });
+    b.close = () => { failAll(new Error('closed')); try { child.kill(); } catch {} };
+    return b;
+  }
+  async function livePage(rev) {
+    if (!live) {
+      const b = openBrowser();
+      live = b;
+      try {
+        const { targetId } = await b.send('Target.createTarget', { url: 'about:blank' });
+        b.session = (await b.send('Target.attachToTarget', { targetId, flatten: true })).sessionId;
+        await b.send('Emulation.setDeviceMetricsOverride', { width: 1920, height: 1080, deviceScaleFactor: 2, mobile: false }, b.session);
+        await b.send('Page.enable', {}, b.session);
+      } catch (e) { b.close(); throw e; }
+    }
+    if (live.loaded !== rev) {      // first use, or now.html changed since
+      const b = live, loadedEvent = b.once('Page.loadEventFired', 20000);
+      await b.send('Page.navigate', { url: `http://127.0.0.1:${tg.port}/plugins/nowplaying/now.html?tv=push` }, b.session);
+      await loadedEvent;
+      b.loaded = rev;
+    }
+    return live;
+  }
+  function closeBrowser() { if (live) { live.close(); live = null; } }
+
+  // A picture of what n says is playing: from the open Chromium, or a one-off one if that fails (and then for
+  // a while, so a browser that won't work isn't started over every song).
+  async function drawNow(n) {
+    if (Date.now() - liveFailed > 10 * 60000) {
+      try {
+        const b = await livePage(n && n.page);
+        await b.send('Runtime.evaluate', { expression: `tgShow(${JSON.stringify(n || {})})`, awaitPromise: true, returnByValue: true }, b.session);
+        const { data } = await b.send('Page.captureScreenshot', { format: 'jpeg', quality: 90 }, b.session, 30000);
+        return Buffer.from(data, 'base64');
+      } catch (e) {
+        liveFailed = Date.now(); closeBrowser();
+        tg.log('TV: the open browser failed (' + e.message + '), drawing each picture with a new one for now');
+      }
+    }
+    return draw();
+  }
+
   function draw() {
     const out = path.join(work, 'shot.jpg');
     try { fs.unlinkSync(out); } catch {}
@@ -136,6 +214,7 @@ module.exports = tg => {
   async function stop(why, { stopTv = true } = {}) {
     if (!active) return;
     active = false; status = 'Off · ' + why; tg.log('off (' + why + ')');
+    clearTimeout(endTimer); endTimer = null; closeBrowser();
     if (stopTv && shown) { try { if (await stillOurs()) await call('Stop'); } catch {} }
     shown = false;
   }
@@ -146,8 +225,23 @@ module.exports = tg => {
     try { await step(); } catch (e) { status = 'Problem: ' + e.message; } finally { busy = false; }
   }
 
+  // A Spotify song that will end before the next check: check again just after it should end (and a few
+  // times after that if the next one hasn't shown up yet), so the TV doesn't lag a song change by seconds.
+  let endTimer = null, endTries = 0;
+  function wakeAtEnd(n, key) {
+    clearTimeout(endTimer); endTimer = null;
+    if (!active || !n || n.source !== 'spotify' || !n.playing || n.progressMs == null || !n.durationMs) return;
+    const left = n.durationMs - n.progressMs - (Date.now() - (n.at || Date.now()));
+    if (key !== lastKey) endTries = 0;
+    let ms;
+    if (left > 0) { if (left > CHECK_MS + 1000) return; ms = left + 700; endTries = 0; }
+    else if (endTries < 4) { ms = 1000; endTries++; } else return;
+    endTimer = setTimeout(() => { endTimer = null; tick(); }, ms);
+  }
+
   async function step() {
     const n = await nowPlaying();
+    wakeAtEnd(n, keyOf(n));
     const playing = isPlaying(n);
     if (playing) idleSince = Date.now();
     // Auto: music starting switches it on (only a start, so someone switching the TV away is respected).
@@ -161,7 +255,7 @@ module.exports = tg => {
     try {
       if (shown && !(await stillOurs())) return stop('the TV was switched to something else', { stopTv: false });
       status = 'Drawing…';
-      const jpeg = await draw();
+      const jpeg = await drawNow(n);
       if (!active) return;
       const ok = await cast(jpeg);
       lastKey = key; shown = shown || ok; failingSince = 0;
@@ -222,6 +316,6 @@ module.exports = tg => {
       tvOff: { label: 'Now Playing off the TV', run: () => stop('button') },
       tvToggle: { label: 'Now Playing on/off the TV', run: () => (active ? stop('button') : start('button')) },
     },
-    stop: () => { if (active) stop('plugin turned off'); picServer.close(); picServer.closeAllConnections?.(); },
+    stop: () => { if (active) stop('plugin turned off'); closeBrowser(); picServer.close(); picServer.closeAllConnections?.(); },
   };
 };

@@ -24,7 +24,9 @@ module.exports = tg => {
     const [sp, vn, rd] = await Promise.all([get('spotify/now'), get('vinyl/now'), get('radio/now')]);
     const base = { at: Date.now(), vinyl: !!vn, listening: !!vn?.active };
     const spotify = it => ({ ...base, source: 'spotify', playing: !!sp.playing, title: it.name, artist: it.artist, album: it.album,
-      year: it.year, art: it.artLarge || bigArt(it.art), progressMs: it.progress ?? null, durationMs: it.duration || null });
+      year: it.year, art: it.artLarge || bigArt(it.art), durationMs: it.duration || null,
+      // where it is now (the lookup may be a few seconds old)
+      progressMs: it.progress == null ? null : Math.min(it.duration || Infinity, it.progress + (sp.playing && sp.at ? base.at - sp.at : 0)) });
     let out;
     if (sp?.item && sp.playing) out = spotify(sp.item);
     else if (vn?.active) {

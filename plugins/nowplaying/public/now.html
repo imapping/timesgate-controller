@@ -6,7 +6,8 @@
 <title>Now Playing</title>
 <!-- Full-screen "what's playing" for a separate display. Add ?kiosk to hide the mouse pointer (a touch screen),
      ?dim=<minutes> to change when it dims with nothing playing, and ?dark=<minutes> to have it go black too (0: never, the default).
-     ?tv is for a still picture taken of the page (a TV showing it as a photo): no buttons, progress bar or corner clock. -->
+     ?tv is for a still picture taken of the page (a TV showing it as a photo): no buttons, progress bar or corner clock.
+     ?tv=push: the same, kept open by tv.js, which hands it each song with window.tgShow(data) (no polling, no fades). -->
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -15,11 +16,17 @@
     user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
   body.kiosk, body.kiosk * { cursor: none !important; }
   body.tv .actions, body.tv .progress, body.tv .clock { display: none !important; }
+  body.push *, body.push *::before, body.push *::after { transition: none !important; }
 
   /* The cover, blurred, behind everything. Two layers so a new cover fades in over the old one. */
   .bg { position: fixed; inset: -12%; background: center / cover no-repeat; filter: blur(48px) brightness(.38) saturate(1.4);
     opacity: 0; transition: opacity 1s; }
   .bg.on { opacity: 1; }
+  /* Push (the TV's picture, drawn with no graphics chip, where a 4K blur takes seconds): the blurred cover is
+     drawn small into a canvas and stretched instead. */
+  .bgc { position: fixed; inset: 0; width: 100%; height: 100%; display: none; }
+  body.push .bg { display: none; }
+  body.push .bgc.on { display: block; }
 
   main { position: relative; height: 100vh; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6vh;
     align-items: center; padding: 6vh; }
@@ -79,7 +86,7 @@
 </style>
 </head>
 <body>
-<div class="bg" id="bgA"></div><div class="bg" id="bgB"></div>
+<div class="bg" id="bgA"></div><div class="bg" id="bgB"></div><canvas class="bgc" id="bgC" width="160" height="90"></canvas>
 
 <main id="playing" hidden>
   <div class="art" id="art">
@@ -119,8 +126,10 @@
   const params = new URLSearchParams(location.search);
   if (params.has('kiosk') || params.has('tv')) document.body.classList.add('kiosk');
   if (params.has('tv')) document.body.classList.add('tv');
+  const PUSH = params.get('tv') === 'push';
+  if (PUSH) document.body.classList.add('push');
 
-  let d = null, gotAt = 0, artUrl, bgTop = 'bgA';
+  let d = null, gotAt = 0, artUrl, bgTop = 'bgA', artReady = Promise.resolve();
   const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const show = (el, on) => el.toggleAttribute('hidden', !on);   // (an attribute, so it works on the svg too)
 
@@ -131,7 +140,8 @@
     const img = $('artImg');
     img.classList.add('hide');
     const bgOld = $(bgTop), bgNew = $(bgTop = bgTop === 'bgA' ? 'bgB' : 'bgA');
-    if (!url) { show($('artNone'), true); bgOld.classList.remove('on'); return; }
+    if (!url) { show($('artNone'), true); bgOld.classList.remove('on'); $('bgC').classList.remove('on'); artReady = Promise.resolve(); return; }
+    let ready; artReady = new Promise(r => { ready = r; });
     const pre = new Image();
     pre.referrerPolicy = 'no-referrer';
     pre.onload = () => {
@@ -139,9 +149,21 @@
       img.src = url; img.classList.remove('hide'); show($('artNone'), false);
       bgNew.style.backgroundImage = `url("${url.replace(/"/g, '%22')}")`;
       bgNew.classList.add('on'); bgOld.classList.remove('on');
+      if (PUSH) smallBg(pre);
+      img.decode().catch(() => {}).then(ready);
     };
-    pre.onerror = () => { if (url === artUrl) { show($('artNone'), true); bgOld.classList.remove('on'); } };
+    pre.onerror = () => { if (url === artUrl) { show($('artNone'), true); bgOld.classList.remove('on'); } ready(); };
     pre.src = url;
+  }
+
+  // The same look as .bg (covering 124% of the screen, blurred 48px, darker, more saturated), an eighth the size.
+  function smallBg(im) {
+    const c = $('bgC'), x = c.getContext('2d'), W = c.width * 1.24, H = c.height * 1.24;
+    const k = Math.max(W / im.naturalWidth, H / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+    x.clearRect(0, 0, c.width, c.height);
+    x.filter = `blur(${(48 * c.width / 1920).toFixed(1)}px) brightness(.38) saturate(1.4)`;
+    x.drawImage(im, (c.width - w) / 2, (c.height - h) / 2, w, h);
+    c.classList.add('on');
   }
 
   function render() {
@@ -174,7 +196,7 @@
   // ?dark= minutes it goes black after that long (by default never). 0 turns either off. Music starting,
   // or a touch, brings it back.
   const minutes = (name, def) => { const v = Number(params.get(name)); return params.has(name) && v >= 0 ? v : def; };
-  const DIM = minutes('dim', 2), DARK = minutes('dark', 0);
+  const DIM = minutes('dim', PUSH ? 0 : 2), DARK = minutes('dark', 0);
   let quietSince = Date.now(), swallow = false;
   function dim() {
     const busy = d && d.source && (d.playing || d.source === 'vinyl');   // (Vinyl listening counts, even between tracks)
@@ -234,7 +256,17 @@
   $('listen').onclick = async e => { await post('/api/vinyl/on', {}, e.currentTarget); poll(); };
   document.addEventListener('contextmenu', e => e.preventDefault());   // a long press on a touch screen
 
-  poll(); setInterval(poll, 2000); setInterval(tick, 500); tick();
+  // ?tv=push: tv.js gives the page each song and takes its picture once this resolves (the cover drawn).
+  window.tgShow = async data => {
+    d = data; gotAt = Date.now();
+    render();
+    await Promise.race([artReady, new Promise(r => setTimeout(r, 8000))]);
+    await document.fonts.ready;
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
+    return true;
+  };
+  if (PUSH) { setInterval(tick, 500); tick(); }
+  else { poll(); setInterval(poll, 2000); setInterval(tick, 500); tick(); }
 })();
 </script>
 </body>

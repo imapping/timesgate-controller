@@ -52,7 +52,11 @@ module.exports = tg => {
 
   async function nowPlaying() {
     if (!sp().refreshToken) return { connected: false };
-    if (Date.now() - cache.at < 3000) return cache.data;  // several tabs polling share one lookup
+    // Several tabs polling share one lookup, for 3 s, or less once the song playing should have ended (so the
+    // next song shows straight away: the Now Playing TV wakes then); never more than once a second.
+    const c = cache.data?.item, age = Date.now() - cache.at;
+    const ended = cache.data?.playing && c?.duration && c.progress != null && c.progress + age >= c.duration;
+    if (age < (ended ? 1000 : 3000)) return cache.data;
     const r = await apiGet('https://api.spotify.com/v1/me/player/currently-playing?additional_types=track,episode');
     let data;
     if (r.status === 204) data = { connected: true, item: null };
@@ -63,7 +67,7 @@ module.exports = tg => {
       const images = it ? (it.album?.images || it.images || []) : [];
       // Smallest image that's still at least 128px (Spotify lists them largest first).
       const art = images.filter(i => (i.width || 640) >= 128).pop() || images[0];
-      data = { connected: true, playing: !!d.is_playing, item: it && {
+      data = { connected: true, at: Date.now(), playing: !!d.is_playing, item: it && {
         id: it.id, type: it.type, name: it.name,
         artist: it.artists ? it.artists.map(a => a.name).join(', ') : (it.show?.name || ''),
         album: it.album?.name || it.show?.name || '',
